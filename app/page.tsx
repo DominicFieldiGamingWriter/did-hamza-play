@@ -1699,6 +1699,7 @@ export default async function Home() {
           )}
 
           <SelectionStatusCard
+            key={`${nextFixtureId ?? "none"}-${nextDate ?? "none"}`}
             fixtureId={nextFixtureId}
             kickoff={nextDate}
             initialStatus={nextStatus}
