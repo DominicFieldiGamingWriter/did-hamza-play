@@ -1322,7 +1322,7 @@ export default async function Home() {
     <main className={styles.root}>
       <div className={styles.shell}>
         <header className={styles.siteHeader}>
-          <h1 className={styles.brandTitle}>DID <span>BEN</span> PLAY?</h1>
+          <h1 className={styles.brandTitle}>DID <span>HAMZA</span> PLAY?</h1>
           <div className={styles.playerHeaderStatus}>
             <Image
               className={styles.playerImage}
