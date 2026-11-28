@@ -1798,33 +1798,13 @@ export async function buildLivePlayerStatus(
           return false;
         }
 
-        const incidentPlayerId =
-          resolveIncidentPlayerId(
-            incident,
-            "player"
-          );
-
+        const incidentPlayerId = resolveIncidentPlayerId(incident, "player");
         const incidentPlayerName =
           incident?.player_name ??
           incident?.player?.name ??
           incident?.player?.player_name ??
           (typeof incident?.player === "string" ? incident.player : "");
-
-        const incidentNameKey =
-          normalisePlayerName(incidentPlayerName);
-
-        const samePlayerById =
-          incidentPlayerId === playerId;
-
-        const samePlayerByName =
-          playerNameKey !== "" &&
-          incidentNameKey !== "" &&
-          (
-            incidentNameKey === playerNameKey ||
-            incidentSurname === playerSurname
-          );
-
-        return samePlayerById || samePlayerByName;
+        return incidentBelongsToPlayer(playerId, playerName, incidentPlayerId, incidentPlayerName);
       }) ?? null;
 
     const minutesPlayed = playerStatsMinutes(playerId, playerStats);
