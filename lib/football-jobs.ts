@@ -4,7 +4,7 @@ import { getEvent, getFixtureIncidents, getFixturePlayerStats, getLineups, getUp
 import { buildLivePlayerStatus, normaliseIncidents, refreshPlayerPage } from "./refresh";
 import { resolveTeamSheetStatus } from "./status";
 import { trackBsdRefreshRun, withBsdUsageContext } from "./bsd-usage";
-import { isCancelledFixture, isFinalFixture, isLiveFixture, normaliseFixtureStatus } from "./fixture-lifecycle";
+import { isCancelledFixture, isFinalFixture, isFixtureInLineupWindow, isLiveFixture, normaliseFixtureStatus } from "./fixture-lifecycle";
 const PAGE_TAG = "hamza-player-page";
 const IDLE_REFRESH_MS = 6 * 60 * 60 * 1000;
 const DISCOVERY_MS = 3 * 60 * 60 * 1000;
@@ -72,20 +72,31 @@ async function markFixtureCancelled(snapshot: any, eventId: number, kickoff: str
       : "The fixture has been cancelled or abandoned."
   } : previousSelection;
   const monitor = obj(pageStatus.post_match_refresh);
-  const patch: Record<string, any> = {
-    player_status: {
-      ...pageStatus,
-      next_match: nextMatch,
-      fixture_lifecycle: {
-        fixture_id: eventId, kickoff_at: kickoff, state: "cancelled",
-        provider_status: providerStatus, updated_at: checkedAt
-      },
-      post_match_refresh: {
+  const monitorMatches = Number(monitor.fixture_id) === eventId;
+  const liveMatches = idOf(snapshot.live_fixture) === eventId;
+  const previousCancelled = Array.isArray(pageStatus.cancelled_fixtures) ? pageStatus.cancelled_fixtures : [];
+  const cancelledFixtures = [
+    ...previousCancelled.filter((item: any) => Number(item?.fixture_id ?? item?.id) !== eventId),
+    { fixture_id: eventId, kickoff_at: kickoff, provider_status: providerStatus, cancelled_at: checkedAt }
+  ].slice(-20);
+  const fixtureLifecycle = monitorMatches || liveMatches || !Number(monitor.fixture_id)
+    ? { fixture_id: eventId, kickoff_at: kickoff, state: "cancelled", provider_status: providerStatus, updated_at: checkedAt }
+    : pageStatus.fixture_lifecycle ?? null;
+  const postMatchRefresh = monitorMatches || liveMatches
+    ? {
         ...monitor, active: false, completed: false, cancelled: true,
         cancelled_at: checkedAt, fixture_id: eventId, kickoff_at: kickoff,
         fixture: null, last_checked_at: checkedAt, last_error: null,
         lifecycle_state: "cancelled"
       }
+    : monitor;
+  const patch: Record<string, any> = {
+    player_status: {
+      ...pageStatus,
+      next_match: nextMatch,
+      fixture_lifecycle: fixtureLifecycle,
+      cancelled_fixtures: cancelledFixtures,
+      post_match_refresh: postMatchRefresh
     }
   };
   if (idOf(snapshot.live_fixture) === eventId) patch.live_fixture = null;
@@ -256,9 +267,12 @@ export async function runFootballScheduler() {
         .filter((f: any) => f?.fixture_source !== "fotmob" && idOf(f) && kickoffOf(f))
         .filter((f: any) => Date.parse(kickoffOf(f)!) <= now && Date.parse(kickoffOf(f)!) >= now - 6 * 60 * 60 * 1000)
         .sort((a: any,b: any) => Date.parse(kickoffOf(b)!) - Date.parse(kickoffOf(a)!));
-      const cancelledId = obj(snapshot.player_status).fixture_lifecycle?.state === "cancelled"
-        ? Number(obj(snapshot.player_status).fixture_lifecycle.fixture_id) : 0;
-      const candidate = started.find((f: any) => idOf(f) !== cancelledId);
+      const cancelledIds = new Set(
+        (Array.isArray(obj(snapshot.player_status).cancelled_fixtures) ? obj(snapshot.player_status).cancelled_fixtures : [])
+          .map((item: any) => Number(item?.fixture_id ?? item?.id))
+          .filter((id: number) => Number.isSafeInteger(id) && id > 0)
+      );
+      const candidate = started.find((f: any) => !cancelledIds.has(idOf(f)));
       if (candidate) {
         const candidateId = idOf(candidate), candidateKickoff = kickoffOf(candidate)!;
         const postMatchWindow = now >= Date.parse(candidateKickoff) + POST_START_MS;
@@ -306,10 +320,12 @@ export async function runLineupWorker() {
       if (!candidate || candidate.fixture_source === "fotmob") return false;
       const id = idOf(candidate);
       const kickoff = kickoffOf(candidate);
-      if (!id || !kickoff || isCancelledFixture(candidate) || isFinal(candidate, id)) return false;
-      if (lifecycle.state === "cancelled" && Number(lifecycle.fixture_id) === id) return false;
-      const minutes = (Date.parse(kickoff) - now) / 60000;
-      if (minutes > 65 || minutes < -105 || now >= Date.parse(kickoff) + POST_START_MS) return false;
+      if (!id || !kickoff || !isFixtureInLineupWindow(candidate, now, 105, 65)) return false;
+      const cancelledIds = new Set(
+        (Array.isArray(pageStatus.cancelled_fixtures) ? pageStatus.cancelled_fixtures : [])
+          .map((item: any) => Number(item?.fixture_id ?? item?.id))
+      );
+      if (cancelledIds.has(id) || (lifecycle.state === "cancelled" && Number(lifecycle.fixture_id) === id)) return false;
       if (isDefinitive(existing, id)) return false;
       const selectionForFixture = Number(existing.lineup_fixture_id) === id ? existing : null;
       return due(selectionForFixture?.lineup_checked_at, 115000);
