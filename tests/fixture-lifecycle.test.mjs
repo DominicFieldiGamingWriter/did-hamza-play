@@ -25,3 +25,16 @@ test("cancelled, postponed and abandoned are terminal", () => {
     assert.equal(getFixtureLifecycleState(fixture, { status: "confirmed_start", lineup_fixture_id: 214184 }, now), "cancelled");
   }
 });
+
+import { isFixtureInLineupWindow } from "../lib/fixture-lifecycle.ts";
+
+test("lineup window ignores an old first fixture but accepts a later eligible fixture", () => {
+  const outsideWindow = { id: 100, status: "notstarted", date: "2026-11-28T13:05:00Z" };
+  const insideWindow = { id: 101, status: "notstarted", date: "2026-11-28T15:30:00Z" };
+  assert.equal(isFixtureInLineupWindow(outsideWindow, now), false);
+  assert.equal(isFixtureInLineupWindow(insideWindow, now), true);
+});
+test("lineup window excludes cancelled and finished fixtures", () => {
+  assert.equal(isFixtureInLineupWindow({ id: 102, status: "postponed", date: "2026-11-28T15:30:00Z" }, now), false);
+  assert.equal(isFixtureInLineupWindow({ id: 103, status: "finished", home_score: 0, away_score: 0, date: "2026-11-28T15:30:00Z" }, now), false);
+});
