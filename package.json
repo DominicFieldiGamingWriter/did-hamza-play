@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:logic": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test:logic": "node --experimental-strip-types --test tests/*.test.mjs",
+    "prebuild": "npm run test:logic"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
