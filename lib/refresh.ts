@@ -3500,6 +3500,9 @@ export async function refreshPlayerPage(
       fixture_lifecycle:
         fixtureLifecycle,
 
+      cancelled_fixtures:
+        Array.isArray(existingPlayerStatus.cancelled_fixtures) ? existingPlayerStatus.cancelled_fixtures : [],
+
       national_team_reference:
         nationalTeam?.id
           ? {
