@@ -106,8 +106,17 @@ async function updateLive(snapshot: any, fixture: any, eventId: number, kickoff:
   const playerStats = Array.isArray(stats) ? stats : [];
   const base = { ...fixture, ...event, id: eventId, date: kickoff, incidents, player_stats: playerStats,
     targeted_checked_at: checkedAt, player_stats_checked_at: refreshStats ? checkedAt : fixture?.player_stats_checked_at ?? null };
+  const savedSelection = pageStatus.next_match && typeof pageStatus.next_match === "object"
+    ? pageStatus.next_match
+    : null;
+  const liveSelectionStatus =
+    Number(savedSelection?.lineup_fixture_id) === eventId ? savedSelection : null;
   const liveStatus = await withBsdUsageContext({ job_type: "live_player_status", fixture_id: eventId },
-    () => buildLivePlayerStatus(Number(snapshot.player_id), String(snapshot.player_name ?? ""), base, { incidents: rawIncidents, playerStats }));
+    () => buildLivePlayerStatus(Number(snapshot.player_id), String(snapshot.player_name ?? ""), base, {
+      incidents: rawIncidents,
+      playerStats,
+      selectionStatus: liveSelectionStatus
+    }));
   const updated = { ...base, player_status: liveStatus };
   const nextMonitor = { ...monitor, active: true, completed: false, fixture_id: eventId, kickoff_at: kickoff, fixture: updated,
     started_at: monitor.started_at ?? checkedAt, last_checked_at: checkedAt, next_check_at: new Date(Date.parse(kickoff) + POST_START_MS).toISOString() };
