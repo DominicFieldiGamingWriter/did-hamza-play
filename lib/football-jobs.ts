@@ -4,6 +4,7 @@ import { getEvent, getFixtureIncidents, getFixturePlayerStats, getLineups, getUp
 import { buildLivePlayerStatus, normaliseIncidents, refreshPlayerPage } from "./refresh";
 import { resolveTeamSheetStatus } from "./status";
 import { trackBsdRefreshRun, withBsdUsageContext } from "./bsd-usage";
+import { isCancelledFixture, isFinalFixture, isLiveFixture, normaliseFixtureStatus } from "./fixture-lifecycle";
 const PAGE_TAG = "hamza-player-page";
 const IDLE_REFRESH_MS = 6 * 60 * 60 * 1000;
 const DISCOVERY_MS = 3 * 60 * 60 * 1000;
@@ -14,15 +15,12 @@ const POST_RETRY_MS = 10 * 60 * 1000;
 const obj = (v: any): any => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 const idOf = (v: any): number => { const n = Number(v?.id ?? v?.event_id); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
 const kickoffOf = (v: any): string | null => { const d = v?.time?.kickoff_at ?? v?.time?.start_time ?? v?.kickoff_at ?? v?.kickoff ?? v?.event_date ?? v?.date ?? v?.start_time; return typeof d === "string" && Number.isFinite(Date.parse(d)) ? d : null; };
-const statusOf = (v: any): string => String(v?.status ?? v?.time?.status ?? v?.event_status ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const statusOf = normaliseFixtureStatus;
 function isFinal(v: any, id: number): boolean {
-  const home = Number(v?.home_score ?? v?.score?.home ?? v?.scores?.home ?? v?.home_team_score);
-  const away = Number(v?.away_score ?? v?.score?.away ?? v?.scores?.away ?? v?.away_team_score);
-  return idOf(v) === id && ["finished","complete","completed","fulltime","afterextratime","afterpenalties"].includes(statusOf(v)) &&
-    Number.isFinite(home) && home >= 0 && Number.isFinite(away) && away >= 0;
+  return isFinalFixture(v, id);
 }
 function isLive(v: any): boolean {
-  return ["live","inprogress","inplay","1sthalf","halftime","2ndhalf","extratime","penaltyshootout","overtime"].includes(statusOf(v));
+  return isLiveFixture(v);
 }
 function isDefinitive(v: any, id: number): boolean {
   return Number(v?.lineup_fixture_id) === id && ["confirmed_start","confirmed_bench","confirmed_not_in_squad"].includes(String(v?.status ?? v?.type ?? ""));
@@ -54,6 +52,47 @@ async function savePage(snapshot: any, patch: Record<string, any>) {
   return Boolean(data);
 }
 async function refreshView() { revalidateTag(PAGE_TAG, { expire: 0 }); revalidatePath("/"); }
+async function markFixtureCancelled(snapshot: any, eventId: number, kickoff: string, event: any) {
+  const pageStatus = obj(snapshot.player_status);
+  const previousSelection = obj(pageStatus.next_match);
+  const providerStatus = statusOf(event);
+  const postponed = providerStatus === "postponed";
+  const checkedAt = new Date().toISOString();
+  const selectionMatches = Number(previousSelection.lineup_fixture_id) === eventId;
+  const nextMatch = selectionMatches ? {
+    ...previousSelection,
+    status: postponed ? "fixture_postponed" : "fixture_cancelled",
+    type: postponed ? "fixture_postponed" : "fixture_cancelled",
+    phase: "team_news",
+    tone: "warning",
+    label: postponed ? "FIXTURE POSTPONED" : "FIXTURE CANCELLED",
+    pillLabel: postponed ? "Postponed" : "Cancelled",
+    reason: postponed
+      ? "The fixture has been postponed. Waiting for a confirmed rearranged date."
+      : "The fixture has been cancelled or abandoned."
+  } : previousSelection;
+  const monitor = obj(pageStatus.post_match_refresh);
+  const patch: Record<string, any> = {
+    player_status: {
+      ...pageStatus,
+      next_match: nextMatch,
+      fixture_lifecycle: {
+        fixture_id: eventId, kickoff_at: kickoff, state: "cancelled",
+        provider_status: providerStatus, updated_at: checkedAt
+      },
+      post_match_refresh: {
+        ...monitor, active: false, completed: false, cancelled: true,
+        cancelled_at: checkedAt, fixture_id: eventId, kickoff_at: kickoff,
+        fixture: null, last_checked_at: checkedAt, last_error: null,
+        lifecycle_state: "cancelled"
+      }
+    }
+  };
+  if (idOf(snapshot.live_fixture) === eventId) patch.live_fixture = null;
+  const saved = await savePage(snapshot, patch);
+  if (saved) await refreshView();
+  return { action: saved ? (postponed ? "fixture_postponed" : "fixture_cancelled") : "write_conflict", fixture_id: eventId };
+}
 function due(value: any, interval: number) {
   const t = typeof value === "string" ? Date.parse(value) : NaN;
   return !Number.isFinite(t) || Date.now() - t >= interval;
@@ -88,12 +127,20 @@ async function updateLive(snapshot: any, fixture: any, eventId: number, kickoff:
   if (!due(fixture?.targeted_checked_at, LIVE_MS - 5000)) return { action: "live_not_due" };
   const event = knownEvent ?? await withBsdUsageContext({ job_type: "live_match_status", fixture_id: eventId }, () => getEvent(eventId));
   if (!event) throw new Error("BSD did not return the tracked match.");
+  if (isCancelledFixture(event)) return markFixtureCancelled(snapshot, eventId, kickoff, event);
   const now = Date.now(), checkedAt = new Date(now).toISOString();
   const pageStatus = obj(snapshot.player_status), monitor = obj(pageStatus.post_match_refresh);
   if (isFinal(event, eventId) && now < Date.parse(kickoff) + POST_START_MS) {
     const updated = { ...fixture, ...event, id: eventId, date: kickoff, targeted_checked_at: checkedAt };
     const nextMonitor = { ...monitor, active: true, completed: false, fixture_id: eventId, kickoff_at: kickoff, fixture: updated, started_at: monitor.started_at ?? checkedAt, next_check_at: new Date(Date.parse(kickoff) + POST_START_MS).toISOString() };
-    const saved = await savePage(snapshot, { live_fixture: updated, player_status: { ...pageStatus, post_match_refresh: nextMonitor } });
+    const saved = await savePage(snapshot, {
+      live_fixture: updated,
+      player_status: {
+        ...pageStatus,
+        fixture_lifecycle: { fixture_id: eventId, kickoff_at: kickoff, state: "finished", provider_status: statusOf(event), updated_at: checkedAt },
+        post_match_refresh: { ...nextMonitor, lifecycle_state: "finished" }
+      }
+    });
     if (saved) await refreshView();
     return { action: saved ? "full_time_waiting_for_post_match_window" : "write_conflict" };
   }
@@ -120,7 +167,14 @@ async function updateLive(snapshot: any, fixture: any, eventId: number, kickoff:
   const updated = { ...base, player_status: liveStatus };
   const nextMonitor = { ...monitor, active: true, completed: false, fixture_id: eventId, kickoff_at: kickoff, fixture: updated,
     started_at: monitor.started_at ?? checkedAt, last_checked_at: checkedAt, next_check_at: new Date(Date.parse(kickoff) + POST_START_MS).toISOString() };
-  const saved = await savePage(snapshot, { live_fixture: updated, player_status: { ...pageStatus, post_match_refresh: nextMonitor } });
+  const saved = await savePage(snapshot, {
+    live_fixture: updated,
+    player_status: {
+      ...pageStatus,
+      fixture_lifecycle: { fixture_id: eventId, kickoff_at: kickoff, state: "live", provider_status: statusOf(event), updated_at: checkedAt },
+      post_match_refresh: { ...nextMonitor, lifecycle_state: "live" }
+    }
+  });
   if (saved) await refreshView();
   return { action: saved ? "live_updated" : "write_conflict", fixture_id: eventId };
 }
@@ -130,12 +184,21 @@ async function postMatchCheck(snapshot: any, fixture: any, eventId: number, kick
   if (!due(monitor.last_checked_at, POST_RETRY_MS - 5000)) return { action: "post_match_retry_not_due" };
   const event = knownEvent ?? await withBsdUsageContext({ job_type: "post_match_status", fixture_id: eventId }, () => getEvent(eventId));
   if (!event) throw new Error("BSD did not return the tracked post-match event.");
+  if (isCancelledFixture(event)) return markFixtureCancelled(snapshot, eventId, kickoff, event);
   const checkedAt = new Date().toISOString();
   if (!isFinal(event, eventId)) {
     const nextMonitor = { ...monitor, active: true, completed: false, fixture_id: eventId, kickoff_at: kickoff,
       fixture: { ...fixture, ...event }, started_at: monitor.started_at ?? checkedAt, last_checked_at: checkedAt,
       attempts: Number(monitor.attempts ?? 0) + 1, last_error: null };
-    const saved = await savePage(snapshot, { live_fixture: { ...fixture, ...event, targeted_checked_at: checkedAt }, player_status: { ...pageStatus, post_match_refresh: nextMonitor } });
+    const lifecycleState = isLive(event) ? "live" : "unknown";
+    const saved = await savePage(snapshot, {
+      live_fixture: { ...fixture, ...event, targeted_checked_at: checkedAt },
+      player_status: {
+        ...pageStatus,
+        fixture_lifecycle: { fixture_id: eventId, kickoff_at: kickoff, state: lifecycleState, provider_status: statusOf(event), updated_at: checkedAt },
+        post_match_refresh: { ...nextMonitor, lifecycle_state: lifecycleState }
+      }
+    });
     if (saved) await refreshView();
     return { action: saved ? "waiting_for_final_status" : "write_conflict", fixture_id: eventId };
   }
@@ -145,10 +208,15 @@ async function postMatchCheck(snapshot: any, fixture: any, eventId: number, kick
     const refreshed = await readPage();
     if (idOf(refreshed.last_fixture) !== eventId || !isFinal(refreshed.last_fixture, eventId)) throw new Error("Full reconciliation did not confirm this fixture as the latest finished match.");
     const rs = obj(refreshed.player_status), rm = obj(rs.post_match_refresh), completedAt = new Date().toISOString();
-    const saved = await savePage(refreshed, { player_status: { ...rs, post_match_refresh: {
-      ...rm, active: false, completed: true, fixture_id: eventId, kickoff_at: kickoff,
-      completed_at: completedAt, last_checked_at: completedAt, fixture: null, last_error: null
-    } } });
+    const saved = await savePage(refreshed, { player_status: {
+      ...rs,
+      fixture_lifecycle: { fixture_id: eventId, kickoff_at: kickoff, state: "finished", provider_status: statusOf(event), updated_at: completedAt },
+      post_match_refresh: {
+        ...rm, active: false, completed: true, fixture_id: eventId, kickoff_at: kickoff,
+        completed_at: completedAt, last_checked_at: completedAt, fixture: null, last_error: null,
+        lifecycle_state: "finished"
+      }
+    } });
     if (!saved) throw new Error("Concurrent update prevented saving post-match completion.");
     trackBsdRefreshRun({ started_at: new Date(startedAt).toISOString(), finished_at: completedAt, duration_ms: Date.now() - startedAt, result: "success", provider_code: null });
     await refreshView();
@@ -156,7 +224,15 @@ async function postMatchCheck(snapshot: any, fixture: any, eventId: number, kick
   } catch (error) {
     const latest = await readPage().catch(() => snapshot), ls = obj(latest.player_status), lm = obj(ls.post_match_refresh);
     const message = error instanceof Error ? error.message.slice(0,300) : "Post-match reconciliation failed.";
-    await savePage(latest, { player_status: { ...ls, post_match_refresh: { ...lm, active: true, completed: false, fixture_id: eventId, kickoff_at: kickoff, fixture, last_checked_at: new Date().toISOString(), last_error: message } } });
+    const failedAt = new Date().toISOString();
+    await savePage(latest, { player_status: {
+      ...ls,
+      fixture_lifecycle: { fixture_id: eventId, kickoff_at: kickoff, state: "finished", provider_status: "finished", updated_at: failedAt },
+      post_match_refresh: {
+        ...lm, active: true, completed: false, fixture_id: eventId, kickoff_at: kickoff, fixture,
+        last_checked_at: failedAt, last_error: message, lifecycle_state: "finished"
+      }
+    } });
     trackBsdRefreshRun({ started_at: new Date(startedAt).toISOString(), finished_at: new Date().toISOString(), duration_ms: Date.now() - startedAt, result: "error", provider_code: null });
     throw error;
   }
@@ -180,7 +256,9 @@ export async function runFootballScheduler() {
         .filter((f: any) => f?.fixture_source !== "fotmob" && idOf(f) && kickoffOf(f))
         .filter((f: any) => Date.parse(kickoffOf(f)!) <= now && Date.parse(kickoffOf(f)!) >= now - 6 * 60 * 60 * 1000)
         .sort((a: any,b: any) => Date.parse(kickoffOf(b)!) - Date.parse(kickoffOf(a)!));
-      const candidate = started[0];
+      const cancelledId = obj(snapshot.player_status).fixture_lifecycle?.state === "cancelled"
+        ? Number(obj(snapshot.player_status).fixture_lifecycle.fixture_id) : 0;
+      const candidate = started.find((f: any) => idOf(f) !== cancelledId);
       if (candidate) {
         const candidateId = idOf(candidate), candidateKickoff = kickoffOf(candidate)!;
         const postMatchWindow = now >= Date.parse(candidateKickoff) + POST_START_MS;
@@ -190,7 +268,7 @@ export async function runFootballScheduler() {
             () => getEvent(candidateId)
           );
           if (event && postMatchWindow) return { ok: true, ...(await postMatchCheck(snapshot,candidate,candidateId,candidateKickoff,event)) };
-          if (event && (isLive(event) || isFinal(event,candidateId))) return { ok: true, ...(await updateLive(snapshot,candidate,candidateId,candidateKickoff,event)) };
+          if (event && (isLive(event) || isFinal(event,candidateId) || isCancelledFixture(event))) return { ok: true, ...(await updateLive(snapshot,candidate,candidateId,candidateKickoff,event)) };
         }
       }
     }
@@ -219,18 +297,29 @@ export async function runFootballScheduler() {
 }
 export async function runLineupWorker() {
   const snapshot = await readPage();
-  const candidates = (Array.isArray(snapshot.next_fixtures) ? snapshot.next_fixtures : [])
-    .filter((f: any) => f && f.fixture_source !== "fotmob" && idOf(f) > 0 && kickoffOf(f))
-    .sort((a: any,b: any) => Date.parse(kickoffOf(a)!) - Date.parse(kickoffOf(b)!));
-  const fixture = candidates[0];
-  if (!fixture) return { ok: true, action: "no_bsd_fixture" };
-  const eventId = idOf(fixture), kickoff = kickoffOf(fixture)!;
-  const minutes = (Date.parse(kickoff) - Date.now()) / 60000;
-  if (minutes > 65 || minutes < -120) return { ok: true, action: "outside_lineup_window" };
-  if (Date.now() >= Date.parse(kickoff) + POST_START_MS) return { ok: true, action: "post_match_window_started" };
-  const status = obj(snapshot.player_status), existing = obj(status.next_match);
-  if (isDefinitive(existing, eventId)) return { ok: true, action: "already_confirmed", status: existing.status };
-  if (!due(existing.lineup_checked_at, 115000)) return { ok: true, action: "lineup_check_not_due" };
+  const now = Date.now();
+  const pageStatus = obj(snapshot.player_status);
+  const existing = obj(pageStatus.next_match);
+  const lifecycle = obj(pageStatus.fixture_lifecycle);
+  const fixture = (Array.isArray(snapshot.next_fixtures) ? snapshot.next_fixtures : [])
+    .filter((candidate: any) => {
+      if (!candidate || candidate.fixture_source === "fotmob") return false;
+      const id = idOf(candidate);
+      const kickoff = kickoffOf(candidate);
+      if (!id || !kickoff || isCancelledFixture(candidate) || isFinal(candidate, id)) return false;
+      if (lifecycle.state === "cancelled" && Number(lifecycle.fixture_id) === id) return false;
+      const minutes = (Date.parse(kickoff) - now) / 60000;
+      if (minutes > 65 || minutes < -105 || now >= Date.parse(kickoff) + POST_START_MS) return false;
+      if (isDefinitive(existing, id)) return false;
+      const selectionForFixture = Number(existing.lineup_fixture_id) === id ? existing : null;
+      return due(selectionForFixture?.lineup_checked_at, 115000);
+    })
+    .sort((a: any, b: any) => Date.parse(kickoffOf(a)!) - Date.parse(kickoffOf(b)!))[0];
+
+  if (!fixture) return { ok: true, action: "no_fixture_in_lineup_window" };
+  const eventId = idOf(fixture);
+  const kickoff = kickoffOf(fixture)!;
+  const status = pageStatus;
   const writerKey = "player-page-writer";
   if (!(await claim(writerKey, 270))) return { ok: true, skipped: true, reason: "page_writer_busy" };
   const key = "lineup-" + eventId;
@@ -258,7 +347,18 @@ export async function runLineupWorker() {
       fixture_kickoff: kickoff,
       lineup_data: lineupData
     };
-    const saved = await savePage(snapshot, { player_status: { ...status, next_match: result } });
+    const lifecycleState = ["confirmed_start", "confirmed_bench", "confirmed_not_in_squad"].includes(String(result.status))
+      ? "team_sheet_confirmed" : "scheduled";
+    const saved = await savePage(snapshot, {
+      player_status: {
+        ...status,
+        next_match: result,
+        fixture_lifecycle: {
+          fixture_id: eventId, kickoff_at: kickoff, state: lifecycleState,
+          provider_status: statusOf(fixture), updated_at: checkedAt
+        }
+      }
+    });
     if (saved) await refreshView();
     return { ok: true, action: saved ? "lineup_checked" : "write_conflict", fixture_id: eventId, status: result.status };
   } finally {
