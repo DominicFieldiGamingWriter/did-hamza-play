@@ -1805,9 +1805,6 @@ export async function buildLivePlayerStatus(
     const playerNameKey =
       normalisePlayerName(playerName);
 
-    const playerSurname =
-      playerNameKey.split(" ").filter(Boolean).pop() ?? "";
-
     const redCardIncident =
       incidents.find((incident: any) => {
         if (!isRedCardIncident(incident)) {
@@ -1828,9 +1825,6 @@ export async function buildLivePlayerStatus(
 
         const incidentNameKey =
           normalisePlayerName(incidentPlayerName);
-
-        const incidentSurname =
-          incidentNameKey.split(" ").filter(Boolean).pop() ?? "";
 
         const samePlayerById =
           incidentPlayerId === playerId;
