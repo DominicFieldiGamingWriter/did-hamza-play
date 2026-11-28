@@ -47,3 +47,26 @@ export function getFixtureLifecycleState(fixture: any, selectionStatus: any = nu
       (Number.isFinite(kickoffMs) && kickoffMs > now)) return "scheduled";
   return "unknown";
 }
+
+export function isFixtureInLineupWindow(
+  fixture: any,
+  now = Date.now(),
+  lookbackMinutes = 105,
+  lookaheadMinutes = 65
+): boolean {
+  if (!fixtureId(fixture) || isCancelledFixture(fixture)) return false;
+  const status = normaliseFixtureStatus(fixture);
+  if (FINAL_STATUSES.has(status)) return false;
+  const kickoff =
+    fixture?.time?.kickoff_at ??
+    fixture?.time?.start_time ??
+    fixture?.kickoff_at ??
+    fixture?.kickoff ??
+    fixture?.event_date ??
+    fixture?.date ??
+    fixture?.start_time;
+  const kickoffMs = typeof kickoff === "string" ? Date.parse(kickoff) : NaN;
+  if (!Number.isFinite(kickoffMs)) return false;
+  const minutesUntilKickoff = (kickoffMs - now) / 60000;
+  return minutesUntilKickoff >= -lookbackMinutes && minutesUntilKickoff <= lookaheadMinutes;
+}
