@@ -1436,7 +1436,7 @@ export default async function Home() {
                   <div className={styles.matchDetailHeading}>RED CARDS</div>
                   {homeRedCards.length + awayRedCards.length + unassignedRedCards.length > 0 ? (
                     <div className={styles.matchDetailSide}>
-                      <span>Sent off</span>
+                      <span>Sent Off</span>
                       <strong>
                         {[
                           ...homeRedCards.map((card: any) => `${surname(card.player_name)} ${formatMinute(card.minute)} · ${teamName(lastFixture, "home")}`),
@@ -1447,7 +1447,7 @@ export default async function Home() {
                     </div>
                   ) : (
                     <div className={styles.matchDetailSide}>
-                      <span>Sent off</span>
+                      <span>Sent Off</span>
                       <strong>None recorded</strong>
                     </div>
                   )}
@@ -1513,7 +1513,14 @@ export default async function Home() {
               </div>
 
               <div className={styles.trackedPlayerRow}>
-                {livePlayerStatusText}
+                <Image
+                  className={styles.livePlayerMood}
+                  src={liveCurrentStatus === "started" ? "/hamza-happy.png" : "/hamza-serious.png"}
+                  alt={liveCurrentStatus === "started" ? "Happy Hamza" : "Disappointed Hamza"}
+                  width={42}
+                  height={42}
+                />
+                <span>{livePlayerStatusText}</span>
               </div>
 
               <div className={styles.eventList}>
