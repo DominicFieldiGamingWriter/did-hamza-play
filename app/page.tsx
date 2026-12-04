@@ -1351,7 +1351,7 @@ export default async function Home() {
                 </span>
               </div>
 
-              <div className={styles.scoreline}>
+              <div className={styles.scoreline + " " + styles.prominentTeams}>
                 <div className={styles.team}>
                   
                   <strong>{teamName(liveFixture, "home")}</strong>
@@ -1504,7 +1504,7 @@ export default async function Home() {
             </section>
           )}
 
-          {next && (
+          {!liveFixture && next && (
             <section className={styles.panel + " " + styles.nextMatchPanel}>
               <div className={styles.cardHeader}>
                 <div>
