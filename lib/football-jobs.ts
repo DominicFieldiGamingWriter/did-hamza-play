@@ -428,7 +428,9 @@ export async function runFootballScheduler() {
       const shared = sharedRows.find((row: any) => Number(row.fixture_id) === eventId && Date.parse(row.kickoff_at) === Date.parse(kickoff));
       if (now >= Date.parse(kickoff) + POST_START_MS) return { ok: true, ...(await postMatchCheck(snapshot, tracked, eventId, kickoff, shared?.snapshot ?? undefined)) };
       if (live && idOf(live) === eventId) {
-        if (shared?.snapshot) return { ok: true, ...(await updateLive(snapshot, live, eventId, kickoff, shared.snapshot, shared)) };
+        if (shared?.snapshot && ["live", "awaiting_final"].includes(shared.lifecycle_state)) {
+          return { ok: true, ...(await updateLive(snapshot, live, eventId, kickoff, shared.snapshot, shared)) };
+        }
         return { ok: true, action: "shared_live_snapshot_waiting", fixture_id: eventId };
       }
     }

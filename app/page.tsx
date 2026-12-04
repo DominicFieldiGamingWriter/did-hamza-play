@@ -1069,6 +1069,44 @@ export default async function Home() {
     );
   }
 
+  const localLiveFixture = data.live_fixture ?? null;
+  const localMonitorFixture = data.player_status?.post_match_refresh?.fixture ?? null;
+  const pageNow = Date.now();
+  const nextStartedFixture = (Array.isArray(data.next_fixtures) ? data.next_fixtures : [])
+    .filter((fixture: any) => fixture?.fixture_source !== "fotmob")
+    .find((fixture: any) => {
+      const id = Number(fixture?.id ?? fixture?.event_id);
+      const kickoff = fixture?.time?.kickoff_at ?? fixture?.time?.start_time ??
+        fixture?.kickoff_at ?? fixture?.kickoff ?? fixture?.event_date ?? fixture?.date ?? fixture?.start_time;
+      const timestamp = typeof kickoff === "string" ? Date.parse(kickoff) : NaN;
+      return Number.isSafeInteger(id) && id > 0 && Number.isFinite(timestamp) &&
+        timestamp <= pageNow + 2 * 60 * 60 * 1000 && timestamp >= pageNow - 6 * 60 * 60 * 1000;
+    });
+  const sharedCandidate = localLiveFixture ?? localMonitorFixture ?? nextStartedFixture;
+  const sharedCandidateId = Number(sharedCandidate?.id ?? sharedCandidate?.event_id);
+  const sharedCandidateKickoff = sharedCandidate?.time?.kickoff_at ?? sharedCandidate?.time?.start_time ??
+    sharedCandidate?.kickoff_at ?? sharedCandidate?.kickoff ?? sharedCandidate?.event_date ?? sharedCandidate?.date ?? sharedCandidate?.start_time;
+  if (Number.isSafeInteger(sharedCandidateId) && sharedCandidateId > 0 && typeof sharedCandidateKickoff === "string") {
+    try {
+      const { data: shared, error } = await getSupabaseAdmin().from("shared_live_fixtures")
+        .select("lifecycle_state,snapshot,checked_at")
+        .eq("fixture_id", sharedCandidateId)
+        .eq("kickoff_at", new Date(sharedCandidateKickoff).toISOString())
+        .maybeSingle();
+      const sharedAge = shared?.checked_at ? Date.now() - Date.parse(shared.checked_at) : Infinity;
+      if (!error && shared?.snapshot && sharedAge <= 12 * 60 * 1000 &&
+          ["live", "awaiting_final"].includes(shared.lifecycle_state)) {
+        data.live_fixture = {
+          ...shared.snapshot,
+          player_status: localLiveFixture?.player_status ?? null,
+          targeted_checked_at: shared.checked_at
+        };
+      }
+    } catch (error) {
+      console.error("Shared live fixture page read failed:", error);
+    }
+  }
+
   const storedLiveFixture =
     data.live_fixture ??
     null;
