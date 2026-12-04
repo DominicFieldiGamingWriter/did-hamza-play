@@ -331,21 +331,15 @@ export default function SelectionStatusCard({
           <span className={styles.confirmedBadge}>CONFIRMED</span>
         </div>
         <div className={styles.trackedPlayerRow}>
-          <div className={styles.trackedInitial}>H</div>
-          <div className={styles.trackedInfo}>
-            <span className={styles.trackedEyebrow}>PLAYER STATUS</span>
-            <strong>Hamza</strong>
-            <span className={styles.trackedDetail}>{playerRoleCopy.detail}</span>
-          </div>
-          <span className={playerRoleCopy.tone}>{playerRoleCopy.badge}</span>
+          {confirmedXI.playerRole === "starting"
+            ? "Hamza is named in the starting XI"
+            : confirmedXI.playerRole === "substitute"
+              ? "Hamza is named among the substitutes"
+              : "Hamza is not named in the confirmed squad"}
         </div>
-        <div className={styles.xiNames} aria-label="Confirmed starting XI">
-          {confirmedXI.startingXI.map(player => (
-            <span className={styles.xiName} key={player.id ?? player.name}>
-              {player.name}
-            </span>
-          ))}
-        </div>
+        <p className={styles.xiNames}>
+          {confirmedXI.startingXI.map(player => player.name).join(", ")}
+        </p>
       </div>
     );
   }
