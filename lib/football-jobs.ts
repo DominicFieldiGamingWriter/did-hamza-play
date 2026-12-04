@@ -238,7 +238,7 @@ async function refreshSharedLiveFixtures() {
         id: eventId,
         date: kickoff,
         incidents,
-        raw_incidents: Array.isArray(rawIncidents) ? rawIncidents : [],
+        raw_incidents: incidents,
         player_stats: Array.isArray(stats) ? stats : [],
         targeted_checked_at: checkedAt,
         player_stats_checked_at: refreshStats ? checkedAt : priorSnapshot.player_stats_checked_at ?? null
@@ -418,17 +418,24 @@ export async function runFootballScheduler() {
   let failure: string | null = null;
   try {
     const snapshot = await readPage(), now = Date.now(), monitor = obj(obj(snapshot.player_status).post_match_refresh);
-    await registerSharedFixtures(snapshot, "hamza");
-    const sharedRows = await refreshSharedLiveFixtures();
+    let sharedRows: any[] = [];
+    try {
+      await registerSharedFixtures(snapshot, "hamza");
+      sharedRows = await refreshSharedLiveFixtures();
+    } catch (error) {
+      console.error("Shared live fixture scheduler failed:", error);
+    }
     const live = snapshot.live_fixture;
     const monitorFixtureMatches = isSameFixtureInstance(monitor, Number(monitor.fixture_id), monitor.kickoff_at) && isSameFixtureInstance(monitor.fixture, Number(monitor.fixture_id), monitor.kickoff_at);
     const tracked = live && idOf(live) ? live : (monitorFixtureMatches ? monitor.fixture : null);
     const eventId = idOf(tracked), kickoff = kickoffOf(tracked);
     if (eventId && kickoff) {
       const shared = sharedRows.find((row: any) => Number(row.fixture_id) === eventId && Date.parse(row.kickoff_at) === Date.parse(kickoff));
-      if (now >= Date.parse(kickoff) + POST_START_MS) return { ok: true, ...(await postMatchCheck(snapshot, tracked, eventId, kickoff, shared?.snapshot ?? undefined)) };
+      const sharedFresh = Boolean(shared?.checked_at && Date.now() - Date.parse(shared.checked_at) >= 0 &&
+        Date.now() - Date.parse(shared.checked_at) <= 12 * 60 * 1000);
+      if (now >= Date.parse(kickoff) + POST_START_MS) return { ok: true, ...(await postMatchCheck(snapshot, tracked, eventId, kickoff, sharedFresh ? shared.snapshot : undefined)) };
       if (live && idOf(live) === eventId) {
-        if (shared?.snapshot && ["live", "awaiting_final"].includes(shared.lifecycle_state)) {
+        if (sharedFresh && shared?.snapshot && ["live", "awaiting_final"].includes(shared.lifecycle_state)) {
           return { ok: true, ...(await updateLive(snapshot, live, eventId, kickoff, shared.snapshot, shared)) };
         }
         return { ok: true, action: "shared_live_snapshot_waiting", fixture_id: eventId };
@@ -450,7 +457,11 @@ export async function runFootballScheduler() {
         const candidateMonitor = isSameFixtureInstance(monitor, candidateId, candidateKickoff) ? monitor : null;
         if (!postMatchWindow || isPostMatchRetryDue(candidateMonitor, now, POST_RETRY_MS - 5000)) {
           const shared = sharedRows.find((row: any) => Number(row.fixture_id) === candidateId && Date.parse(row.kickoff_at) === Date.parse(candidateKickoff));
-          const event = shared?.snapshot ?? null;
+          const sharedFresh = Boolean(shared?.checked_at && Date.now() - Date.parse(shared.checked_at) >= 0 &&
+            Date.now() - Date.parse(shared.checked_at) <= 12 * 60 * 1000);
+          const event = sharedFresh && shared?.snapshot &&
+            ["live", "awaiting_final", "finished", "cancelled"].includes(shared.lifecycle_state)
+            ? shared.snapshot : null;
           if (event && postMatchWindow) return { ok: true, ...(await postMatchCheck(snapshot,candidate,candidateId,candidateKickoff,event)) };
           if (event && (isLive(event) || isFinal(event,candidateId) || isCancelledFixture(event))) {
             return { ok: true, ...(await updateLive(snapshot,candidate,candidateId,candidateKickoff,event,shared)) };
