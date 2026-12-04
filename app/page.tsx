@@ -1407,6 +1407,9 @@ export default async function Home() {
             <section className={styles.panel}>
               <div className={styles.cardHeader}>
                 <h2 className={styles.panelHeading}>Last Match</h2>
+                <div className={styles.cardDetail}>
+                  {latestDate ? formatDate(latestDate) : "Date unavailable"}
+                </div>
               </div>
               <div className={styles.scoreline + " " + styles.resultTeams + " " + styles.prominentTeams}>
                 <div className={styles.team}>

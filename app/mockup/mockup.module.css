@@ -98,7 +98,7 @@
 .trackedPlayerRow .statusGreen,.trackedPlayerRow .statusAmber,.trackedPlayerRow .statusRed { padding:9px 12px; font-size:9px; letter-spacing:.8px; box-shadow:0 2px 7px rgba(0,0,0,.05); }
 .trackedStatus { flex:0 0 auto; padding:8px 11px; border-radius:999px; background:#e3f5eb; color:#087a4b; font-size:9px; line-height:1; font-weight:900; letter-spacing:.8px; white-space:nowrap; }
 .xiNames { display:flex; flex-wrap:wrap; gap:7px; margin:13px 0 0; }
-.xiName { display:inline-flex; align-items:center; padding:6px 10px; border:1px solid #dfe6ed; border-radius:999px; background:#f4f7fa; color:#405168; font-size:11px; line-height:1; font-weight:700; }
+.xiName { display:inline-flex; align-items:center; padding:6px 10px; border:1px solid #dfe6ed; border-radius:999px; background:#f4f7fa; color:#405168; font-size:13px; line-height:1; font-weight:700; }
 .livePanel { background:#111a29; color:#fff; border:1px solid #8fc3f4; box-shadow:0 15px 34px rgba(10,20,35,.16); }
 .livePanel .kicker { color:#a8c7e3; }
 .livePanel .cardDetail { color:#c0cede; }
@@ -182,7 +182,7 @@
   .trackedDetail { font-size:11px; }
   .trackedPlayerRow .statusGreen,.trackedPlayerRow .statusAmber,.trackedPlayerRow .statusRed { padding:8px 9px; font-size:8px; letter-spacing:.5px; }
   .xiNames { gap:6px; }
-  .xiName { padding:6px 8px; font-size:10px; }
+  .xiName { padding:6px 8px; font-size:13px; }
   .scoreline { grid-template-columns:minmax(0,1fr) minmax(74px,auto) minmax(0,1fr); gap:6px; }
   .team,.teamRight { gap:6px; font-size:11px; }
   .teamCrest { width:31px; height:31px; flex-basis:31px; border-radius:9px; font-size:8px; }
@@ -238,8 +238,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
+  .resultTeams .team,
   .resultTeams .teamRight {
-    justify-content: flex-start;
-    text-align: left;
+    justify-content: center;
+    text-align: center;
   }
 }
