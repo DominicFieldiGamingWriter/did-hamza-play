@@ -1185,18 +1185,6 @@ export default async function Home() {
       lastFixture
     );
 
-  const latestHomeScore =
-    scoreValue(
-      lastFixture,
-      "home"
-    );
-
-  const latestAwayScore =
-    scoreValue(
-      lastFixture,
-      "away"
-    );
-
   const nextDate =
     dateValue(next);
 
@@ -1414,29 +1402,14 @@ export default async function Home() {
 
           {!liveFixture && showRecentMatch && (
             <section className={styles.panel}>
-              <div className={styles.cardHeader}>
-                <div>
-                  <div className={styles.kicker}>MOST RECENT MATCH</div>
-                  <div className={styles.cardDetail}>{latestDate ? `${formatDate(latestDate)} · FULL TIME` : "FULL TIME"}</div>
-                </div>
-                <span className={styles.finishedBadge}>COMPLETED</span>
-              </div>
-
-              <div className={styles.scoreline}>
+              <div className={styles.scoreline + " " + styles.resultTeams + " " + styles.prominentTeams}>
                 <div className={styles.team}>
-                  
                   <strong>{teamName(lastFixture, "home")}</strong>
                 </div>
-                <strong className={styles.score}>
-                  {latestHomeScore ?? "—"} – {latestAwayScore ?? "—"}
-                </strong>
                 <div className={styles.teamRight}>
                   <strong>{teamName(lastFixture, "away")}</strong>
-                  
                 </div>
               </div>
-
-              <div className={styles.resultCaption}>Final score · Result confirmed</div>
 
               <div className={styles.matchDetails}>
                 <div className={styles.matchDetailCard}>
@@ -1487,10 +1460,7 @@ export default async function Home() {
 
               <div className={styles.appearanceBlock}>
                 <div className={styles.sectionTop}>
-                  <div>
-                    <div className={styles.kicker}>PLAYER APPEARANCE</div>
-                    <h3>Hamza · Match summary</h3>
-                  </div>
+                  <h3>Hamza's last match summary</h3>
                 </div>
                 <div className={styles.appearanceGrid}>
                   <div>
@@ -1524,16 +1494,15 @@ export default async function Home() {
             <section className={styles.panel + " " + styles.nextMatchPanel}>
               <div className={styles.cardHeader}>
                 <div>
-                  <div className={styles.kicker}>NEXT MATCH</div>
+                  <h2 className={styles.panelHeading}>Next Match</h2>
                   <div className={styles.cardDetail}>
                     {isBangladeshFixture(next) ? "NATIONAL-TEAM FIXTURE" : "CLUB FIXTURE"}
                     {nextDate ? ` · ${formatDate(nextDate)}` : ""}
                   </div>
                 </div>
-                <span className={styles.upcomingBadge}>UPCOMING</span>
               </div>
 
-              <div className={styles.scoreline}>
+              <div className={styles.scoreline + " " + styles.prominentTeams}>
                 <div className={styles.team}>
                   
                   <strong>{teamName(next, "home")}</strong>
@@ -1576,18 +1545,14 @@ export default async function Home() {
 
           {!next && !liveFixture && (
             <section className={styles.panel}>
-              <div className={styles.kicker}>NEXT MATCH</div>
-              <h2 className={styles.stageHeading}>No upcoming fixture found</h2>
+              <h2 className={styles.panelHeading}>Next Match</h2>
+              <p className={styles.sectionIntro}>No upcoming fixture found.</p>
             </section>
           )}
 
           <section className={styles.panel}>
             <div className={styles.sectionTop}>
-              <div>
-                <div className={styles.kicker}>CLUB AND COUNTRY</div>
-                <h2>Upcoming matches</h2>
-              </div>
-              <span className={styles.countBadge}>{listedUpcomingFixtures.length} FIXTURES</span>
+              <h2>Upcoming matches</h2>
             </div>
 
             <div className={styles.fixtureGroup}>
@@ -1686,7 +1651,6 @@ export default async function Home() {
           </section>
 
           <section className={styles.bioPanel}>
-            <div className={styles.kicker}>PLAYER PROFILE</div>
             <h2>About Hamza Choudhury</h2>
             <div className={styles.bioContent}>
               <Image className={styles.bioImage} src="/hamza-bio.jpg" alt="Hamza Choudhury" width={170} height={170} />
