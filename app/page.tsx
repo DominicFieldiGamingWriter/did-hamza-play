@@ -1087,7 +1087,7 @@ export default async function Home() {
   const sharedCandidateKickoff = sharedCandidate?.time?.kickoff_at ?? sharedCandidate?.time?.start_time ??
     sharedCandidate?.kickoff_at ?? sharedCandidate?.kickoff ?? sharedCandidate?.event_date ?? sharedCandidate?.date ?? sharedCandidate?.start_time;
   let sharedLiveSnapshot: any = null;
-  let sharedLiveLifecycle: string | null = null;
+  let sharedLiveCheckedAt: string | null = null;
   if (Number.isSafeInteger(sharedCandidateId) && sharedCandidateId > 0 && typeof sharedCandidateKickoff === "string") {
     try {
       const { data: shared, error } = await getSupabaseAdmin().from("shared_live_fixtures")
@@ -1099,7 +1099,7 @@ export default async function Home() {
       if (!error && shared?.snapshot && sharedAge >= 0 && sharedAge <= 12 * 60 * 1000 &&
           ["live", "awaiting_final"].includes(shared.lifecycle_state)) {
         sharedLiveSnapshot = shared.snapshot;
-        sharedLiveLifecycle = shared.lifecycle_state;
+        sharedLiveCheckedAt = shared.checked_at;
       }
     } catch (error) {
       console.error("Shared live fixture page read failed:", error);
@@ -1110,7 +1110,7 @@ export default async function Home() {
     data.live_fixture = {
       ...sharedLiveSnapshot,
       player_status: localLiveFixture?.player_status ?? localMonitorFixture?.player_status ?? null,
-      targeted_checked_at: data.live_fixture?.targeted_checked_at ?? new Date().toISOString()
+      targeted_checked_at: sharedLiveCheckedAt
     };
   } else if (sharedCandidate) {
     // The central record is authoritative. Never fall back to a stale site-local score.
