@@ -1395,7 +1395,7 @@ export default async function Home() {
                   </div>
                 </div>
               </div>
-              <div className={styles.scoreline + " " + styles.resultTeams + " " + styles.prominentTeams}>
+              <div className={styles.scoreline + " " + styles.prominentTeams}>
                 <div className={styles.team}>
                   <strong>{teamName(lastFixture, "home")}</strong>
                 </div>
