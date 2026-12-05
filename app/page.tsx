@@ -1592,14 +1592,7 @@ export default async function Home() {
                     <div className={styles.odd}><span>DRAW</span><strong>{formatOddsPrice(nextFixtureOdds?.oneXTwo?.draw)}</strong></div>
                     <div className={styles.odd}><span>AWAY</span><strong>{formatOddsPrice(nextFixtureOdds?.oneXTwo?.away)}</strong></div>
                   </div>
-                  <a
-                    className={styles.hamzaAffiliateLink}
-                    href="https://baji1145.com/af/nOzcx4ip/hamza"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Bet on Hamza&apos;s next match
-                  </a>
+
                 </div>
               )}
 
