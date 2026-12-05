@@ -79,8 +79,26 @@
 .oddsWrap { margin-top:22px; padding-top:19px; border-top:1px solid #e7ebf0; }
 .oddsLabel { display:flex; align-items:center; gap:8px; margin-bottom:10px; color:#8290a4; font-size:10px; font-weight:900; letter-spacing:1.4px; }
 .oddsLabel span { padding:4px 6px; border-radius:5px; background:#eff3f7; color:#56667d; font-size:8px; }
-.hamzaAffiliateLink { display:inline-block; margin-top:11px; color:#d8e9fa; font-size:13px; line-height:1.35; font-weight:700; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; }
-.hamzaAffiliateLink:hover { color:#fff; }
+.hamzaAffiliateLink {
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  margin:14px auto 0;
+  padding:10px 20px;
+  border:1px solid #58718e;
+  border-radius:9px;
+  background:#314a66;
+  color:#fff;
+  font-size:15px;
+  line-height:1.35;
+  font-weight:800;
+  text-align:center;
+  text-decoration:none;
+}
+.hamzaAffiliateLink:hover {
+  background:#405d7d;
+  color:#fff;
+}
 .oddsGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .odd { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 13px; border:1px solid #e0e6ed; border-radius:11px; background:#f8fafc; }
 .odd span { color:#74839a; font-size:9px; font-weight:900; letter-spacing:1px; }
