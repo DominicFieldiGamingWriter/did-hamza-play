@@ -9,7 +9,7 @@ function validSecret(supplied: string, expected: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 export async function GET(request: Request) {
-  const expected = process.env.BSD_USAGE_INGEST_SECRET ?? "";
+  const expected = process.env.BSD_USAGE_DIAGNOSTICS_SECRET ?? "";
   const auth = request.headers.get("authorization") ?? "";
   const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!expected || !validSecret(supplied, expected)) return NextResponse.json({ ok: false }, {
