@@ -6,7 +6,9 @@ import {
   revokeUsageSession,
   USAGE_SESSION_COOKIE,
   USAGE_SESSION_SECONDS,
-  verifyUsagePassword
+  verifyUsagePassword,
+  isTotpEnabled,
+  verifyAdminTotp
 } from "../../../../../lib/usage-auth";
 import { getSupabaseAdmin } from "../../../../../lib/supabase";
 
@@ -52,6 +54,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Incorrect password." }, {
         status: 401, headers: { "Cache-Control": "no-store" }
       });
+    }
+
+    if (await isTotpEnabled()) {
+      const code = typeof (body as { code?: unknown })?.code === "string" ? (body as { code: string }).code : "";
+      if (!(await verifyAdminTotp(code))) {
+        await recordAdminAuthEvent(request, "login_failed");
+        return NextResponse.json({ ok: false, error: "Incorrect authenticator code." }, {
+          status: 401, headers: { "Cache-Control": "no-store" }
+        });
+      }
     }
 
     await recordAdminAuthEvent(request, "login_succeeded");
