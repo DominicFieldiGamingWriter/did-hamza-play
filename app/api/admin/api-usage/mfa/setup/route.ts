@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST() {
-  if (!(await hasUsageDashboardSession())) return NextResponse.json({ ok: false }, { status: 401 });
+  if (!(await hasUsageDashboardSession())) return NextResponse.json({ ok: false }, { status: 401, headers: { "Cache-Control": "no-store" } });
   if (await isTotpEnabled()) return NextResponse.json({ ok: false, error: "Authenticator is already enabled." }, { status: 409 });
   try {
     const enrollment = await beginTotpEnrollment();
