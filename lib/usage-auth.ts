@@ -173,3 +173,14 @@ export async function verifyAdminTotp(code: string) {
   const secret = decryptTotpSecret(data[0], "secret");
   return Boolean(secret && verifyTotp(secret, code));
 }
+
+export async function revokeOtherUsageSessions() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(USAGE_SESSION_COOKIE)?.value ?? "";
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) throw new Error("No current admin session.");
+  const { data, error } = await getSupabaseAdmin().rpc("admin_auth_revoke_other_sessions", {
+    p_keep_hash: tokenHash(token)
+  });
+  if (error) throw new Error("Could not revoke other sessions.");
+  return Number(data ?? 0);
+}
