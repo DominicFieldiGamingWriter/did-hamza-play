@@ -46,6 +46,12 @@ function statusClass(value: string) {
 export default function UsageDashboard({ initialAuthenticated }: { initialAuthenticated: boolean }) {
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [password, setPassword] = useState("");
+  const [authCode, setAuthCode] = useState("");
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [mfaSecret, setMfaSecret] = useState("");
+  const [mfaUri, setMfaUri] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaMessage, setMfaMessage] = useState("");
   const [loginError, setLoginError] = useState("");
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -85,7 +91,7 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
       const response = await fetch("/api/admin/api-usage/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password })
+        body: JSON.stringify({ password, code: authCode })
       });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error ?? "Login failed.");
@@ -99,7 +105,7 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
     }
   }
 
-  async function logout() {
+  async function startMfaSetup() {\n    setMfaMessage("");\n    const response = await fetch("/api/admin/api-usage/mfa/setup", { method: "POST" });\n    const result = await response.json();\n    if (!response.ok || !result.ok) { setMfaMessage(result.error ?? "Could not start setup."); return; }\n    setMfaSecret(result.secret); setMfaUri(result.uri);\n  }\n\n  async function confirmMfaSetup() {\n    const response = await fetch("/api/admin/api-usage/mfa/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: mfaCode }) });\n    const result = await response.json();\n    if (!response.ok || !result.ok) { setMfaMessage(result.error ?? "Could not verify code."); return; }\n    setMfaEnabled(true); setMfaSecret(""); setMfaUri(""); setMfaCode(""); setMfaMessage("Authenticator enabled. Future logins require its six-digit code.");\n  }\n\n  async function logout() {
     await fetch("/api/admin/api-usage/session", { method: "DELETE" });
     setAuthenticated(false);
     setSummary(null);
@@ -157,7 +163,7 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
           </div>
         </header>
 
-        {loadError ? <div className={styles.error}>{loadError}</div> : null}
+        <section className={styles.section}>\n          <div className={styles.sectionHeader}><h2 className={styles.sectionTitle}>Admin account security</h2><span className={styles.small}>{mfaEnabled ? "Authenticator enabled" : "Authenticator not yet enabled"}</span></div>\n          {mfaEnabled ? <p className={styles.muted}>Two-factor authentication is active. New logins require your authenticator code.</p> : <><p className={styles.muted}>Enable an authenticator app to require a rotating six-digit code at login.</p><button className={styles.button} onClick={() => void startMfaSetup()}>Set up authenticator</button>{mfaSecret ? <div style={{ marginTop: 14 }}><p className={styles.muted}>Add this account manually in your authenticator app using the secret below, then enter the generated six-digit code to confirm.</p><p><strong>Secret:</strong> <code>{mfaSecret}</code></p><p className={styles.small}>Provisioning URI: <code>{mfaUri}</code></p><input className={styles.input} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value)} placeholder="Six-digit code" autoComplete="one-time-code" /><button className={styles.button} style={{ marginTop: 10 }} onClick={() => void confirmMfaSetup()}>Confirm and enable</button></div> : null}</>}\n          {mfaMessage ? <p className={styles.muted}>{mfaMessage}</p> : null}\n        </section>\n        {loadError ? <div className={styles.error}>{loadError}</div> : null}
         {!summary ? <section className={styles.section}><div className={styles.empty}>Loading usage data…</div></section> : (
           <>
             <section className={styles.grid}>
