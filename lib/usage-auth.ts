@@ -122,7 +122,7 @@ function base32Decode(input: string) {
 }
 
 function verifyTotp(secret: string, supplied: string) {
-  if (!/^\\d{6}$/.test(supplied)) return false;
+  if (!/^\d{6}$/.test(supplied)) return false;
   const key = base32Decode(secret);
   const counter = Math.floor(Date.now() / 30000);
   for (let drift = -1; drift <= 1; drift++) {
