@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  if (!(await hasUsageDashboardSession())) return NextResponse.json({ ok: false }, { status: 401 });
+  if (!(await hasUsageDashboardSession())) return NextResponse.json({ ok: false }, { status: 401, headers: { "Cache-Control": "no-store" } });
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ ok: false }, { status: 400 }); }
   const code = typeof (body as { code?: unknown })?.code === "string" ? (body as { code: string }).code : "";
