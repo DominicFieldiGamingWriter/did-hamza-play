@@ -1,6 +1,34 @@
-import { getFixtureKickoff, isFinalFixture } from "./fixture-lifecycle";
-
 const HAMZA_SITE_URL = "https://www.didhamzaplay.com/";
+
+const FINAL_STATUSES = new Set(["finished", "complete", "completed", "fulltime", "ft", "afterextratime", "aet", "afterpenalties", "ap"]);
+
+// Keep these small pure checks aligned with lib/fixture-lifecycle.ts. This
+// module is also imported directly by Node's strip-types test runner.
+function fixtureStatus(fixture: FixtureLike): string {
+  return String(fixture?.status ?? fixture?.time?.status ?? fixture?.event_status ?? "")
+    .trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function fixtureKickoff(fixture: FixtureLike): string | null {
+  const value = fixture?.kickoff_at ?? fixture?.fixture_kickoff ?? fixture?.time?.kickoff_at ??
+    fixture?.time?.start_time ?? fixture?.kickoff ?? fixture?.event_date ?? fixture?.date ?? fixture?.start_time;
+  return typeof value === "string" && Number.isFinite(Date.parse(value))
+    ? new Date(value).toISOString()
+    : null;
+}
+
+function isConfirmedFinalFixture(fixture: FixtureLike, expectedId?: number): boolean {
+  const id = fixtureId(fixture);
+  if (expectedId && id !== expectedId) return false;
+  const homeValue = fixture?.home_score ?? fixture?.score?.home ?? fixture?.scores?.home ?? fixture?.home_team_score;
+  const awayValue = fixture?.away_score ?? fixture?.score?.away ?? fixture?.scores?.away ?? fixture?.away_team_score;
+  if (homeValue === null || homeValue === undefined || homeValue === "" ||
+      awayValue === null || awayValue === undefined || awayValue === "") return false;
+  const home = Number(homeValue);
+  const away = Number(awayValue);
+  return FINAL_STATUSES.has(fixtureStatus(fixture)) &&
+    Number.isFinite(home) && home >= 0 && Number.isFinite(away) && away >= 0;
+}
 
 type FixtureLike = Record<string, any> | null | undefined;
 
@@ -19,9 +47,9 @@ function fixtureId(fixture: FixtureLike): number {
 export function isNewConfirmedFixture(previousFixture: FixtureLike, nextFixture: FixtureLike): boolean {
   const nextId = fixtureId(nextFixture);
   const previousId = fixtureId(previousFixture);
-  const nextKickoff = getFixtureKickoff(nextFixture);
+  const nextKickoff = fixtureKickoff(nextFixture);
 
-  if (!nextId || !previousId || !nextKickoff || !isFinalFixture(nextFixture, nextId)) {
+  if (!nextId || !previousId || !nextKickoff || !isConfirmedFinalFixture(nextFixture, nextId)) {
     return false;
   }
 
@@ -29,7 +57,7 @@ export function isNewConfirmedFixture(previousFixture: FixtureLike, nextFixture:
     return true;
   }
 
-  const previousKickoff = getFixtureKickoff(previousFixture);
+  const previousKickoff = fixtureKickoff(previousFixture);
   if (!previousKickoff) {
     return false;
   }
@@ -98,7 +126,7 @@ export function buildHamzaFacebookPost(
   playerId: number,
   playerName = "Hamza Choudhury"
 ): { message: string; link: string } {
-  if (!isFinalFixture(fixture)) {
+  if (!isConfirmedFinalFixture(fixture)) {
     throw new Error("A confirmed final fixture with a valid score is required before publishing.");
   }
 
