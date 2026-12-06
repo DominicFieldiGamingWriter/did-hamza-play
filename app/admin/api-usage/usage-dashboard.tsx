@@ -153,6 +153,17 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
                 autoComplete="current-password"
                 required
               />
+              <input
+                className={styles.input}
+                style={{ marginTop: 10 }}
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={authCode}
+                onChange={(event) => setAuthCode(event.target.value)}
+                placeholder="Authenticator code (if enabled)"
+                autoComplete="one-time-code"
+              />
               {loginError ? <p className={styles.error}>{loginError}</p> : null}
               <button className={styles.button} style={{ width: "100%", marginTop: 15 }} disabled={busy}>
                 {busy ? "Checking…" : "Open dashboard"}
