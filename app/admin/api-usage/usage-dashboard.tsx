@@ -110,7 +110,20 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
     }
   }
 
-  async function loadSecurity() {\n    const response = await fetch("/api/admin/api-usage/security", { cache: "no-store" });\n    const result = await response.json();\n    if (response.ok && result.ok) setSecurityData({ sessions: result.sessions, audit: result.audit });\n  }\n\n  async function revokeOtherSessions() {\n    const response = await fetch("/api/admin/api-usage/security", { method: "POST" });\n    const result = await response.json();\n    setSecurityMessage(response.ok && result.ok ? `Revoked ${result.revoked} other session(s).` : "Could not revoke other sessions.");\n    await loadSecurity();\n  }\n\n  async function startMfaSetup() {
+  async function loadSecurity() {
+    const response = await fetch("/api/admin/api-usage/security", { cache: "no-store" });
+    const result = await response.json();
+    if (response.ok && result.ok) setSecurityData({ sessions: result.sessions, audit: result.audit });
+  }
+
+  async function revokeOtherSessions() {
+    const response = await fetch("/api/admin/api-usage/security", { method: "POST" });
+    const result = await response.json();
+    setSecurityMessage(response.ok && result.ok ? `Revoked ${result.revoked} other session(s).` : "Could not revoke other sessions.");
+    await loadSecurity();
+  }
+
+  async function startMfaSetup() {
     setMfaMessage("");
     const response = await fetch("/api/admin/api-usage/mfa/setup", { method: "POST" });
     const result = await response.json();
