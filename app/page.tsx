@@ -1645,7 +1645,7 @@ export default async function Home() {
                         <strong>{teamName(fixture, "home")}</strong>
                         <span>vs</span>
                         <strong>{teamName(fixture, "away")}</strong>
-                        <span className={styles.fixtureKind}>CLUB</span>
+                        
                       </div>
                       {hasComplete1X2(odds?.oneXTwo) ? (
                         <div className={styles.miniOdds}>
@@ -1663,7 +1663,7 @@ export default async function Home() {
             </div>
 
             <div className={styles.fixtureGroup}>
-              <div className={styles.groupTitle}><span className={styles.groupDotCountry} /> NATIONAL-TEAM FIXTURES</div>
+              <div className={styles.groupTitle}><span className={styles.groupDotCountry} /> NATIONAL TEAM FIXTURES</div>
               {nationalUpcomingFixtures.length > 0 ? (
                 nationalUpcomingFixtures.map((fixture: any) => {
                   const date = dateValue(fixture);
@@ -1678,7 +1678,7 @@ export default async function Home() {
                         <strong>{teamName(fixture, "home")}</strong>
                         <span>vs</span>
                         <strong>{teamName(fixture, "away")}</strong>
-                        <span className={styles.fixtureKind}>INTERNATIONAL</span>
+                        
                       </div>
                       {hasComplete1X2(odds?.oneXTwo) ? (
                         <div className={styles.miniOdds}>
