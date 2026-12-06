@@ -153,7 +153,7 @@ function scoreValue(fixture: Record<string, any>, side: "home" | "away"): number
 function oddsOutcomeLine(
   fixture: Record<string, any>,
   rows: any[]
-): string {
+): string | null {
   const kickoff = fixtureKickoff(fixture);
   const favourite = getPreMatchFavourite(rows, kickoff);
   const home = teamName(fixture, "home");
@@ -162,7 +162,7 @@ function oddsOutcomeLine(
   const awayScore = scoreValue(fixture, "away");
 
   if (!favourite) {
-    return "Pre-match odds were unavailable or did not establish a clear favourite. Find out how Hamza contributed to the result.";
+    return null;
   }
 
   const favouriteTeam = favourite === "home" ? home : away;
@@ -194,12 +194,14 @@ export function buildHamzaFacebookPost(
   const homeScore = scoreValue(fixture, "home");
   const awayScore = scoreValue(fixture, "away");
 
-  const message = [
+  const messageParts = [
     `FULL TIME: ${home} ${homeScore}-${awayScore} ${away}`,
     `Did ${playerName} play in this game?`,
     "Visit www.didhamzaplay.com to see if he played and how he performed.",
     oddsOutcomeLine(fixture, oddsRows)
-  ].join("\n\n");
+  ].filter((part): part is string => typeof part === "string" && part.length > 0);
+
+  const message = messageParts.join("\n\n");
 
   return { message, link: HAMZA_SITE_URL };
 }

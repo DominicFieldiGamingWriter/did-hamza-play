@@ -95,9 +95,24 @@ test("the upset outcome names the underdog winner", () => {
   assert.match(post.message, /Sheffield United was the pre-match favourite, but West Ham United managed to overcome the odds and win\. But did Hamza start, and did he play well\?$/);
 });
 
-test("the post uses an honest fallback when pre-match odds cannot establish a favourite", () => {
+test("the odds paragraph is omitted entirely when pre-match odds are unavailable", () => {
   const post = buildHamzaFacebookPost(westHamDraw, []);
-  assert.match(post.message, /Pre-match odds were unavailable or did not establish a clear favourite\./);
+  assert.equal(
+    post.message,
+    "FULL TIME: Sheffield United 1-1 West Ham United\n\nDid Hamza Choudhury play in this game?\n\nVisit www.didhamzaplay.com to see if he played and how he performed."
+  );
+});
+
+test("the odds paragraph is omitted entirely when home and away prices are identical", () => {
+  const identicalOdds = [
+    { market: "1x2", outcome: "HOME", bookmaker_slug: "consensus", closing_decimal_odds: 2.5, closing_at: "2026-12-04T19:50:09Z" },
+    { market: "1x2", outcome: "AWAY", bookmaker_slug: "consensus", closing_decimal_odds: 2.5, closing_at: "2026-12-04T19:50:09Z" }
+  ];
+  const post = buildHamzaFacebookPost(westHamDraw, identicalOdds);
+  assert.equal(
+    post.message,
+    "FULL TIME: Sheffield United 1-1 West Ham United\n\nDid Hamza Choudhury play in this game?\n\nVisit www.didhamzaplay.com to see if he played and how he performed."
+  );
 });
 
 test("the appearance is not guessed from missing player status", () => {
