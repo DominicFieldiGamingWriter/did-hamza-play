@@ -52,6 +52,8 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
   const [mfaUri, setMfaUri] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [mfaMessage, setMfaMessage] = useState("");
+  const [securityData, setSecurityData] = useState<{ sessions: { id: string; created_at: string; last_seen_at: string; expires_at: string }[]; audit: { created_at: string; event: string; user_agent: string | null }[] }>({ sessions: [], audit: [] });
+  const [securityMessage, setSecurityMessage] = useState("");
   const [loginError, setLoginError] = useState("");
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -79,6 +81,7 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
   useEffect(() => {
     if (!authenticated) return;
     void fetch("/api/admin/api-usage/mfa/status", { cache: "no-store" }).then((r) => r.json()).then((v) => { if (v.ok) setMfaEnabled(v.enabled === true); });
+    void loadSecurity();
     void load();
     const timer = window.setInterval(() => void load(), 30000);
     return () => window.clearInterval(timer);
@@ -107,7 +110,7 @@ export default function UsageDashboard({ initialAuthenticated }: { initialAuthen
     }
   }
 
-  async function startMfaSetup() {
+  async function loadSecurity() {\n    const response = await fetch("/api/admin/api-usage/security", { cache: "no-store" });\n    const result = await response.json();\n    if (response.ok && result.ok) setSecurityData({ sessions: result.sessions, audit: result.audit });\n  }\n\n  async function revokeOtherSessions() {\n    const response = await fetch("/api/admin/api-usage/security", { method: "POST" });\n    const result = await response.json();\n    setSecurityMessage(response.ok && result.ok ? `Revoked ${result.revoked} other session(s).` : "Could not revoke other sessions.");\n    await loadSecurity();\n  }\n\n  async function startMfaSetup() {
     setMfaMessage("");
     const response = await fetch("/api/admin/api-usage/mfa/setup", { method: "POST" });
     const result = await response.json();
