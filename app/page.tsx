@@ -1572,18 +1572,7 @@ export default async function Home() {
                 </div>
               </div>
 
-              <SelectionStatusCard
-                key={`${nextFixtureId ?? "none"}-${nextDate ?? "none"}`}
-                fixtureId={nextFixtureId}
-                kickoff={nextDate}
-                initialStatus={nextStatus}
-                selectionWindowActive={selectionWindowActive}
-                fixture={next}
-                playerId={Number(data.player_id)}
-                playerName={String(data.player_name ?? "Hamza Choudhury")}
-              />
-
-              <div className={styles.scoreline + " " + styles.prominentTeams}>
+<div className={styles.scoreline + " " + styles.prominentTeams}>
                 <div className={styles.team}>
                   
                   <strong>{teamName(next, "home")}</strong>
@@ -1605,6 +1594,17 @@ export default async function Home() {
 
                 </div>
               )}
+
+              <SelectionStatusCard
+                key={`${nextFixtureId ?? "none"}-${nextDate ?? "none"}`}
+                fixtureId={nextFixtureId}
+                kickoff={nextDate}
+                initialStatus={nextStatus}
+                selectionWindowActive={selectionWindowActive}
+                fixture={next}
+                playerId={Number(data.player_id)}
+                playerName={String(data.player_name ?? "Hamza Choudhury")}
+              />
 
               <a
                 className={styles.hamzaAffiliateLink}
