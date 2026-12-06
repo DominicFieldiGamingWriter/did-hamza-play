@@ -78,10 +78,11 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
   const cookieStore = await import("next/headers").then((m) => m.cookies());
   const token = cookieStore.get(USAGE_SESSION_COOKIE)?.value ?? "";
   try {
+    await recordAdminAuthEvent(request, "logout");
     await revokeUsageSession(token);
   } catch {
     // The browser cookie is still cleared; an unrevoked token expires within 12 hours.
