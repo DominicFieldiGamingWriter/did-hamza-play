@@ -16,6 +16,8 @@ import {
 import { assertBsdApiCircuitClosed } from "./bsd-circuit-breaker";
 import { buildConfirmedLiveLineupEvidence, incidentBelongsToPlayer, resolveLivePlayerCurrentStatus } from "./live-player-status";
 import { createPostMatchRefreshMonitor, getFixtureKickoff, getFixtureLifecycleState, isAwaitingFinalStatus, isFinalFixture, isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus } from "./fixture-lifecycle";
+import { isNewConfirmedFixture } from "./facebook-post";
+import { publishHamzaFacebookMatchResult } from "./facebook";
 
 function responseArray(
   data: any
@@ -2887,7 +2889,7 @@ export async function refreshPlayerPage(
   const forceReferenceRefresh = options.forceReferenceRefresh === true;
   await assertBsdApiCircuitClosed();
   const supabase = getSupabaseAdmin();
-  const { data: existingPageState, error: existingPageStateError } = await supabase.from("player_page").select("player_status, live_fixture").eq("id", 1).maybeSingle();
+  const { data: existingPageState, error: existingPageStateError } = await supabase.from("player_page").select("player_status, live_fixture, last_fixture").eq("id", 1).maybeSingle();
   if (existingPageStateError) throw new Error(`Could not read existing page state: ${existingPageStateError.message}`);
   const existingPlayerStatus = existingPageState?.player_status && typeof existingPageState.player_status === "object" ? existingPageState.player_status : {};
   const existingPostMatchRefresh = existingPlayerStatus.post_match_refresh ?? null;
@@ -3517,6 +3519,31 @@ export async function refreshPlayerPage(
     throw new Error(
       `Supabase error: ${error.message}`
     );
+  }
+
+  // Publish only when a previously stored latest result is replaced by a
+  // different, confirmed final fixture. This avoids posting historical data
+  // during an initial load and avoids reposting during routine refreshes.
+  const previousLastFixture = existingPageState?.last_fixture ?? null;
+  if (isNewConfirmedFixture(previousLastFixture, payload.last_fixture)) {
+    try {
+      const facebookResult = await publishHamzaFacebookMatchResult(
+        payload.last_fixture,
+        playerId,
+        actualPlayerName
+      );
+      if (facebookResult.status !== "published" && facebookResult.status !== "already_claimed" &&
+          facebookResult.status !== "disabled") {
+        console.error("FACEBOOK_AUTO_POST_NOT_PUBLISHED", {
+          fixture_id: payload.last_fixture?.id ?? payload.last_fixture?.event_id ?? null,
+          status: facebookResult.status
+        });
+      }
+    } catch (facebookError) {
+      // A Facebook outage must not turn a successful football-data refresh
+      // into a failed page update.
+      console.error("FACEBOOK_AUTO_POST_UNHANDLED", facebookError instanceof Error ? facebookError.message : "Unknown Facebook publishing error.");
+    }
   }
 
   return {
