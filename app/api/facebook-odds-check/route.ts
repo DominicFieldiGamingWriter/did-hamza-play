@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getEventOdds } from "../../../lib/bsd";
+import { getEventOdds, getEventOddsRows } from "../../../lib/bsd";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,10 +14,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok:false }, { status:404 });
   }
   try {
-    const payload = await getEventOdds(214198);
+    const [summary, oddsRows] = await Promise.all([
+      getEventOdds(214198),
+      getEventOddsRows(214198, "1x2")
+    ]);
     return NextResponse.json({
-      ok: Boolean(payload),
-      payload
+      ok: Boolean(summary || oddsRows),
+      summary,
+      oddsRows
     });
   } catch (error) {
     return NextResponse.json({
