@@ -360,14 +360,7 @@ export default function SelectionStatusCard({
             <h3>{label}</h3>
             <p>{availabilityReason}</p>
           </div>
-        </div>        <a
-          className={styles.hamzaAffiliateLink}
-          href="https://baji1145.com/af/nOzcx4ip/hamza"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Bet on Hamza&apos;s next match
-        </a>
+        </div>
       </div>
     );
   }

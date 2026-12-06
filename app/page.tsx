@@ -1584,6 +1584,17 @@ export default async function Home() {
                 </div>
               </div>
 
+              <SelectionStatusCard
+                key={`${nextFixtureId ?? "none"}-${nextDate ?? "none"}`}
+                fixtureId={nextFixtureId}
+                kickoff={nextDate}
+                initialStatus={nextStatus}
+                selectionWindowActive={selectionWindowActive}
+                fixture={next}
+                playerId={Number(data.player_id)}
+                playerName={String(data.player_name ?? "Hamza Choudhury")}
+              />
+
               {hasComplete1X2(nextFixtureOdds?.oneXTwo) && (
                 <div className={styles.oddsWrap}>
                   <div className={styles.oddsGrid}>
@@ -1595,16 +1606,14 @@ export default async function Home() {
                 </div>
               )}
 
-              <SelectionStatusCard
-                key={`${nextFixtureId ?? "none"}-${nextDate ?? "none"}`}
-                fixtureId={nextFixtureId}
-                kickoff={nextDate}
-                initialStatus={nextStatus}
-                selectionWindowActive={selectionWindowActive}
-                fixture={next}
-                playerId={Number(data.player_id)}
-                playerName={String(data.player_name ?? "Hamza Choudhury")}
-              />
+              <a
+                className={styles.hamzaAffiliateLink}
+                href="https://baji1145.com/af/nOzcx4ip/hamza"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Bet on Hamza&apos;s next match
+              </a>
             </section>
           )}
 
