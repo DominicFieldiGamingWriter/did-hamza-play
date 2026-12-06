@@ -2,8 +2,13 @@ const HAMZA_SITE_URL = "https://www.didhamzaplay.com/";
 
 const FINAL_STATUSES = new Set(["finished", "complete", "completed", "fulltime", "ft", "afterextratime", "aet", "afterpenalties", "ap"]);
 
-// Keep these small pure checks aligned with lib/fixture-lifecycle.ts. This
-// module is also imported directly by Node's strip-types test runner.
+type FixtureLike = Record<string, any> | null | undefined;
+
+function fixtureId(fixture: FixtureLike): number {
+  const id = Number(fixture?.id ?? fixture?.event_id);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
 function fixtureStatus(fixture: FixtureLike): string {
   return String(fixture?.status ?? fixture?.time?.status ?? fixture?.event_status ?? "")
     .trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -28,13 +33,6 @@ function isConfirmedFinalFixture(fixture: FixtureLike, expectedId?: number): boo
   const away = Number(awayValue);
   return FINAL_STATUSES.has(fixtureStatus(fixture)) &&
     Number.isFinite(home) && home >= 0 && Number.isFinite(away) && away >= 0;
-}
-
-type FixtureLike = Record<string, any> | null | undefined;
-
-function fixtureId(fixture: FixtureLike): number {
-  const id = Number(fixture?.id ?? fixture?.event_id);
-  return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
 /**
@@ -65,6 +63,79 @@ export function isNewConfirmedFixture(previousFixture: FixtureLike, nextFixture:
   return Math.abs(Date.parse(nextKickoff) - Date.parse(previousKickoff)) >= 60_000;
 }
 
+type OddsSource = "closing" | "opening" | "explicit_prematch";
+
+function numericOdds(value: any): number | null {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 1 ? number : null;
+}
+
+function timestamp(value: any): number | null {
+  if (typeof value !== "string") return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normaliseOddsToken(value: any): string {
+  return String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function consensusOddsRows(rows: any[]): any[] {
+  return rows.filter((row) =>
+    normaliseOddsToken(row?.market) === "1x2" &&
+    normaliseOddsToken(row?.bookmaker_slug ?? row?.bookmaker ?? row?.bookmaker_name) === "consensus"
+  );
+}
+
+/**
+ * Uses historical closing 1X2 prices whose closing timestamp is no later than
+ * kick-off. If closing prices are absent, it can use a timestamped opening
+ * price, or a current price explicitly marked pre-match and observed before
+ * kick-off. It never uses an in-play/current price observed after kick-off.
+ */
+export function getPreMatchFavourite(
+  rows: any[],
+  kickoffValue: string | null | undefined
+): "home" | "away" | null {
+  const kickoffMs = timestamp(kickoffValue);
+  if (kickoffMs === null || !Array.isArray(rows)) return null;
+
+  const sources: Record<OddsSource, { home: number | null; away: number | null }> = {
+    closing: { home: null, away: null },
+    explicit_prematch: { home: null, away: null },
+    opening: { home: null, away: null }
+  };
+
+  for (const row of consensusOddsRows(rows)) {
+    const outcome = normaliseOddsToken(row?.outcome ?? row?.selection ?? row?.name);
+    if (outcome !== "home" && outcome !== "away") continue;
+
+    const closingAt = timestamp(row?.closing_at);
+    const closingPrice = numericOdds(row?.closing_decimal_odds);
+    if (closingAt !== null && closingAt <= kickoffMs && closingPrice !== null) {
+      sources.closing[outcome] ??= closingPrice;
+    }
+
+    const openingAt = timestamp(row?.opening_at);
+    const openingPrice = numericOdds(row?.opening_decimal_odds);
+    if (openingAt !== null && openingAt <= kickoffMs && openingPrice !== null) {
+      sources.opening[outcome] ??= openingPrice;
+    }
+
+    const updatedAt = timestamp(row?.updated_at);
+    const currentPrice = numericOdds(row?.decimal_odds);
+    if (row?.is_live === false && updatedAt !== null && updatedAt <= kickoffMs && currentPrice !== null) {
+      sources.explicit_prematch[outcome] ??= currentPrice;
+    }
+  }
+
+  const selected = [sources.closing, sources.explicit_prematch, sources.opening]
+    .find((prices) => prices.home !== null && prices.away !== null);
+
+  if (!selected || selected.home === selected.away) return null;
+  return selected.home! < selected.away! ? "home" : "away";
+}
+
 function teamName(fixture: Record<string, any>, side: "home" | "away"): string {
   const value = fixture?.[side]?.name ??
     fixture?.[side === "home" ? "home_team" : "away_team"]?.name ??
@@ -79,51 +150,39 @@ function scoreValue(fixture: Record<string, any>, side: "home" | "away"): number
   return Number(value);
 }
 
-function appearanceLine(fixture: Record<string, any>, playerName: string): string {
-  const status = fixture?.player_status ?? {};
-  const appearance = status?.appearance ?? {};
-  const minutes = Number(appearance?.minutes);
-  const played = status?.played === true || status?.type === "played";
+function oddsOutcomeLine(
+  fixture: Record<string, any>,
+  rows: any[]
+): string {
+  const kickoff = fixtureKickoff(fixture);
+  const favourite = getPreMatchFavourite(rows, kickoff);
+  const home = teamName(fixture, "home");
+  const away = teamName(fixture, "away");
+  const homeScore = scoreValue(fixture, "home");
+  const awayScore = scoreValue(fixture, "away");
 
-  if (played) {
-    if (Number.isFinite(minutes) && minutes > 0) {
-      return appearance?.started === true
-        ? `${playerName} started and played ${minutes} minutes.`
-        : `${playerName} came on as a substitute and played ${minutes} minutes.`;
-    }
-    return `${playerName} featured.`;
+  if (!favourite) {
+    return "Pre-match odds were unavailable or did not establish a clear favourite. Find out how Hamza contributed to the result.";
   }
 
-  if (status?.type === "unused_substitute") {
-    return `${playerName} was an unused substitute.`;
+  const favouriteTeam = favourite === "home" ? home : away;
+  const opponentTeam = favourite === "home" ? away : home;
+  const favouriteWon = favourite === "home" ? homeScore > awayScore : awayScore > homeScore;
+
+  if (homeScore === awayScore) {
+    return `${favouriteTeam} was the pre-match favourite, but didn't have enough to win. Find out whether or not Hamza contributed to this draw.`;
   }
 
-  const summary = String(appearance?.summary ?? status?.summary ?? "").toLowerCase();
-  if (summary.includes("not in the squad")) {
-    return `${playerName} was not in the squad.`;
+  if (favouriteWon) {
+    return `${favouriteTeam} was the pre-match favourite and successfully delivered the goods. But did Hamza feature, and how was his performance?`;
   }
 
-  return `${playerName} did not feature.`;
-}
-
-function playerGoalAndAssistTotals(fixture: Record<string, any>, playerId: number): { goals: number; assists: number } {
-  const incidents = Array.isArray(fixture?.incidents) ? fixture.incidents : [];
-  const goals = incidents.filter((incident: any) =>
-    String(incident?.type ?? "").toLowerCase() === "goal" &&
-    Number(incident?.player_id) === playerId &&
-    incident?.is_own_goal !== true
-  ).length;
-  const assists = incidents.filter((incident: any) =>
-    String(incident?.type ?? "").toLowerCase() === "goal" &&
-    Number(incident?.assist_id) === playerId
-  ).length;
-
-  return { goals, assists };
+  return `${favouriteTeam} was the pre-match favourite, but ${opponentTeam} managed to overcome the odds and win. But did Hamza start, and did he play well?`;
 }
 
 export function buildHamzaFacebookPost(
   fixture: Record<string, any>,
-  playerId: number,
+  oddsRows: any[] = [],
   playerName = "Hamza Choudhury"
 ): { message: string; link: string } {
   if (!isConfirmedFinalFixture(fixture)) {
@@ -134,13 +193,12 @@ export function buildHamzaFacebookPost(
   const away = teamName(fixture, "away");
   const homeScore = scoreValue(fixture, "home");
   const awayScore = scoreValue(fixture, "away");
-  const { goals, assists } = playerGoalAndAssistTotals(fixture, playerId);
 
   const message = [
-    "FULL TIME",
-    `${home} ${homeScore}–${awayScore} ${away}`,
-    appearanceLine(fixture, playerName),
-    `Goals: ${goals} | Assists: ${assists}`
+    `FULL TIME: ${home} ${homeScore}-${awayScore} ${away}`,
+    `Did ${playerName} play in this game?`,
+    "Visit www.didhamzaplay.com to see if he played and how he performed.",
+    oddsOutcomeLine(fixture, oddsRows)
   ].join("\n\n");
 
   return { message, link: HAMZA_SITE_URL };

@@ -3529,7 +3529,6 @@ export async function refreshPlayerPage(
     try {
       const facebookResult = await publishHamzaFacebookMatchResult(
         payload.last_fixture,
-        playerId,
         actualPlayerName
       );
       if (facebookResult.status !== "published" && facebookResult.status !== "already_claimed" &&

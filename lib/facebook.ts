@@ -1,4 +1,5 @@
 import { getFixtureKickoff, isFinalFixture } from "./fixture-lifecycle";
+import { getEventOddsRows } from "./bsd";
 import { getSupabaseAdmin } from "./supabase";
 import { buildHamzaFacebookPost } from "./facebook-post";
 
@@ -13,7 +14,6 @@ function shortError(value: unknown): string {
 
 export async function publishHamzaFacebookMatchResult(
   fixture: Record<string, any>,
-  playerId: number,
   playerName: string
 ): Promise<PublishResult> {
   const pageId = process.env.FACEBOOK_PAGE_ID?.trim() ?? "";
@@ -39,7 +39,25 @@ export async function publishHamzaFacebookMatchResult(
     return { status: "invalid_fixture" };
   }
 
-  const post = buildHamzaFacebookPost(fixture, playerId, playerName);
+  let oddsRows: any[] = [];
+  try {
+    const oddsPayload = await getEventOddsRows(id, "1x2");
+    if (Array.isArray(oddsPayload?.results)) {
+      oddsRows = oddsPayload.results;
+    } else if (Array.isArray(oddsPayload?.data)) {
+      oddsRows = oddsPayload.data;
+    } else if (Array.isArray(oddsPayload)) {
+      oddsRows = oddsPayload;
+    }
+  } catch (error) {
+    // The result post should still publish if the odds source is unavailable.
+    console.error("FACEBOOK_PREMATCH_ODDS_LOOKUP_FAILED", {
+      fixtureId: id,
+      message: shortError(error)
+    });
+  }
+
+  const post = buildHamzaFacebookPost(fixture, oddsRows, playerName);
   const supabase = getSupabaseAdmin();
 
   // This insert is the idempotency claim. The fixture ID + kickoff pair is

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildHamzaFacebookPost, isNewConfirmedFixture } from "../lib/facebook-post.ts";
+import { buildHamzaFacebookPost, getPreMatchFavourite, isNewConfirmedFixture } from "../lib/facebook-post.ts";
 
 const previous = {
   id: 214197,
@@ -41,49 +41,67 @@ test("live or scoreless fixtures are never eligible to post", () => {
   assert.equal(isNewConfirmedFixture(previous, { ...previous, status: "finished", home_score: null, away_score: null }), false);
 });
 
-test("the Facebook post contains the final score, appearance, goals, assists and site link", () => {
-  const fixture = {
-    id: 214198,
-    date: "2026-12-04T20:00:00Z",
-    status: "finished",
-    home: { name: "Sheffield United" },
-    away: { name: "West Ham United" },
-    home_score: 1,
-    away_score: 1,
-    player_status: {
-      played: true,
-      type: "played",
-      appearance: { started: true, minutes: 97 }
-    },
-    incidents: [
-      { type: "goal", player_id: 6135, assist_id: 1001, is_own_goal: false },
-      { type: "goal", player_id: 1002, assist_id: 6135, is_own_goal: false }
-    ]
-  };
+const closingOddsWestHamFavourite = [
+  { market: "1x2", outcome: "HOME", bookmaker_slug: "consensus", closing_decimal_odds: 2.901, closing_at: "2026-12-04T19:50:09Z", decimal_odds: 2.9, updated_at: "2026-12-04T21:50:05Z" },
+  { market: "1x2", outcome: "DRAW", bookmaker_slug: "consensus", closing_decimal_odds: 3.319, closing_at: "2026-12-04T19:50:09Z" },
+  { market: "1x2", outcome: "AWAY", bookmaker_slug: "consensus", closing_decimal_odds: 2.34, closing_at: "2026-12-04T19:50:09Z", decimal_odds: 2.342, updated_at: "2026-12-04T21:50:05Z" }
+];
 
-  const post = buildHamzaFacebookPost(fixture, 6135);
-  assert.match(post.message, /FULL TIME/);
-  assert.match(post.message, /Sheffield United 1–1 West Ham United/);
-  assert.match(post.message, /Hamza Choudhury started and played 97 minutes\./);
-  assert.match(post.message, /Goals: 1 \| Assists: 1/);
+const westHamDraw = {
+  id: 214198,
+  date: "2026-12-04T20:00:00Z",
+  status: "finished",
+  home: { name: "Sheffield United" },
+  away: { name: "West Ham United" },
+  home_score: 1,
+  away_score: 1,
+  player_status: { played: true, type: "played", appearance: { started: true, minutes: 97 } }
+};
+
+test("pre-match favourite uses the closing prices recorded before kick-off", () => {
+  assert.equal(getPreMatchFavourite(closingOddsWestHamFavourite, "2026-12-04T20:00:00Z"), "away");
+});
+
+test("does not use odds that only have in-play or post-kick-off evidence", () => {
+  const inPlayOnly = [
+    { market: "1x2", outcome: "HOME", bookmaker_slug: "consensus", decimal_odds: 2.9, is_live: true, updated_at: "2026-12-04T20:20:00Z" },
+    { market: "1x2", outcome: "AWAY", bookmaker_slug: "consensus", decimal_odds: 2.34, is_live: true, updated_at: "2026-12-04T20:20:00Z" }
+  ];
+  assert.equal(getPreMatchFavourite(inPlayOnly, "2026-12-04T20:00:00Z"), null);
+});
+
+test("the new post format reports the favourite draw outcome for Sheffield United v West Ham", () => {
+  const post = buildHamzaFacebookPost(westHamDraw, closingOddsWestHamFavourite);
+  assert.equal(
+    post.message,
+    "FULL TIME: Sheffield United 1-1 West Ham United\n\nDid Hamza Choudhury play in this game?\n\nVisit www.didhamzaplay.com to see if he played and how he performed.\n\nWest Ham United was the pre-match favourite, but didn't have enough to win. Find out whether or not Hamza contributed to this draw."
+  );
   assert.equal(post.link, "https://www.didhamzaplay.com/");
 });
 
-test("the appearance is described correctly when Hamza was an unused substitute", () => {
-  const fixture = {
-    id: 214198,
-    date: "2026-12-04T20:00:00Z",
-    status: "finished",
-    home: { name: "Sheffield United" },
-    away: { name: "West Ham United" },
-    home_score: 0,
-    away_score: 0,
-    player_status: {
-      played: false,
-      type: "unused_substitute",
-      appearance: { minutes: null, started: false }
-    }
-  };
-  const post = buildHamzaFacebookPost(fixture, 6135);
-  assert.match(post.message, /Hamza Choudhury was an unused substitute\./);
+test("the favourite-win outcome is worded correctly", () => {
+  const fixture = { ...westHamDraw, home_score: 0, away_score: 1 };
+  const post = buildHamzaFacebookPost(fixture, closingOddsWestHamFavourite);
+  assert.match(post.message, /West Ham United was the pre-match favourite and successfully delivered the goods\. But did Hamza feature, and how was his performance\?$/);
+});
+
+test("the upset outcome names the underdog winner", () => {
+  const homeFavourite = [
+    { market: "1x2", outcome: "HOME", bookmaker_slug: "consensus", closing_decimal_odds: 1.65, closing_at: "2026-12-04T19:50:00Z" },
+    { market: "1x2", outcome: "AWAY", bookmaker_slug: "consensus", closing_decimal_odds: 5.1, closing_at: "2026-12-04T19:50:00Z" }
+  ];
+  const fixture = { ...westHamDraw, home_score: 0, away_score: 1 };
+  const post = buildHamzaFacebookPost(fixture, homeFavourite);
+  assert.match(post.message, /Sheffield United was the pre-match favourite, but West Ham United managed to overcome the odds and win\. But did Hamza start, and did he play well\?$/);
+});
+
+test("the post uses an honest fallback when pre-match odds cannot establish a favourite", () => {
+  const post = buildHamzaFacebookPost(westHamDraw, []);
+  assert.match(post.message, /Pre-match odds were unavailable or did not establish a clear favourite\./);
+});
+
+test("the appearance is not guessed from missing player status", () => {
+  const post = buildHamzaFacebookPost(westHamDraw, closingOddsWestHamFavourite);
+  assert.match(post.message, /Did Hamza Choudhury play in this game\?/);
+  assert.doesNotMatch(post.message, /started and played|Goals:|Assists:/);
 });
