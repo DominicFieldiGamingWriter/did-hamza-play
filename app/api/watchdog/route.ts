@@ -99,9 +99,10 @@ export async function GET() {
       headers: { "Cache-Control": "no-store, max-age=0" }
     });
   } catch (error) {
+    console.error("Watchdog endpoint failed:", error);
     return Response.json({
       ok: false,
-      error: error instanceof Error ? error.message : "Unknown error"
+      error: "Player data health check failed."
     }, {
       status: 503,
       headers: { "Cache-Control": "no-store, max-age=0" }
