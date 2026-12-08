@@ -1378,7 +1378,7 @@ export default async function Home() {
 
   const livePlayerStatusText = (() => {
     const messages: Record<string, string> = {
-      started: "Hamza started the match",
+      started: "Hamza started the match and is still playing",
       subbed_on: "Hamza came on as a substitute",
       subbed_off: "Hamza was substituted off",
       sent_off: "Hamza was sent off",
