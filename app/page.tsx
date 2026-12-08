@@ -1607,14 +1607,32 @@ export default async function Home() {
                 playerName={String(data.player_name ?? "Hamza Choudhury")}
               />
 
-              <a
-                className={styles.hamzaAffiliateLink}
-                href="https://baji1145.com/af/nOzcx4ip/hamza"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Bet on Hamza&apos;s next match
-              </a>
+              <div className={styles.affiliateActionRow}>
+                <a
+                  className={styles.hamzaAffiliateLink}
+                  href="https://baji1145.com/af/nOzcx4ip/hamza"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Bet on Hamza&apos;s next match
+                </a>
+                <a
+                  className={styles.hamzaAffiliateQrLink}
+                  href="https://baji1145.com/af/nOzcx4ip/hamza"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open Hamza&apos;s affiliate betting link"
+                  title="Open Hamza&apos;s affiliate betting link"
+                >
+                  <Image
+                    src="/hamza-affiliate-qr.svg"
+                    alt="QR code for Hamza&apos;s affiliate betting link"
+                    width={42}
+                    height={42}
+                    className={styles.hamzaAffiliateQrImage}
+                  />
+                </a>
+              </div>
             </section>
           )}
 
