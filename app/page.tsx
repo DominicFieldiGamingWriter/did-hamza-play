@@ -1535,9 +1535,6 @@ export default async function Home() {
                     {latestDate ? formatDate(latestDate) : "Date unavailable"}
                   </div>
                 </div>
-                <span className={latestPlayed ? styles.matchAnswerPillYes : styles.matchAnswerPillNo}>
-                  {latestPlayed ? "YES" : "NO"}
-                </span>
               </div>
               <div className={styles.scoreline + " " + styles.prominentTeams}>
                 <div className={styles.team}>
