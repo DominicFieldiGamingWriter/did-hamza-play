@@ -1,185 +1,108 @@
 # Did Hamza Play?
 
-A small Next.js site that answers one question: **Did Hamza Choudhury play in his club's latest match?**
+A Next.js site that tracks Hamza Choudhury's latest match, match participation and upcoming fixtures.
 
-It uses API-Football for football data and Supabase/Postgres for a cached snapshot.
+## Data sources and stack
 
-## 1. Accounts you need
+Football data comes from the **BSD football API** at `https://sports.bzzoiro.com/api/v2`. The site does not use API-Football.
 
-You need:
+The application uses:
 
-1. API-Football account — free plan is enough for the prototype.
-2. GitHub account — to store the code.
-3. Vercel account — hosts the Next.js app.
-4. Supabase account — hosts the Postgres database.
-5. Optional: a domain such as `didhamzplay.com`.
+- **BSD API** for player and team information, squad availability, fixtures, lineups, player statistics and match incidents
+- **Supabase / PostgreSQL** for the cached player-page snapshot, worker coordination and restricted Realtime lineup updates
+- **Next.js** for the application and API routes
+- **Vercel** for hosting
+- **GitHub** for source control
 
-You do NOT need to pay for hosting at the beginning.
+Relevant BSD endpoints include:
 
-## 2. API key
+| Data | Endpoint |
+| --- | --- |
+| Player search and profiles | `/players/` |
+| Team search and details | `/teams/` |
+| Team squad and availability | `/teams/{teamId}/squad/` |
+| Team fixtures | `/events/` |
+| Match lineups | `/events/{eventId}/lineups/` |
+| Match player statistics | `/events/{eventId}/player-stats/` |
+| Match incidents, including cards | `/events/{eventId}/incidents/` |
 
-Create an API-Football account and copy the key from Account -> My Access.
+## Availability and suspension status
 
-Put it in your local `.env.local`:
+The upcoming-match availability assessment reads the tracked player's `availability` and `injury_type` fields from the relevant BSD team-squad response.
+
+The current mapping is:
+
+- `injured` or `suspended` → **Definitely out**
+- `doubtful` → **Unlikely to play**
+- Any other value, including a missing or unrecognised value → **Likely available**
+
+The site relies on the availability information supplied by BSD. It does not independently calculate suspension length or infer a future ban from card thresholds. Match incidents are also retrieved and processed to describe the player's previous-match appearance, including recording a dismissal, but that incident data is not currently used as a separate next-match suspension calculation.
+
+This means **Likely available** reflects the current provider-fed status value; it is not independent confirmation that the player is eligible or will be selected.
+
+## Environment variables
+
+Configure these in Vercel and in your local `.env.local`:
 
 ```env
-API_FOOTBALL_KEY=XXX
-```
-
-Do not commit this file.
-
-## 3. Supabase
-
-Create a new Supabase project.
-
-Open SQL Editor and run `supabase/schema.sql`.
-
-Then copy these values from Supabase:
-
-```env
+BSD_API_KEY=
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
+SUPABASE_SERVICE_ROLE_KEY=
+CRON_SECRET=
+PLAYER_NAME=Hamza Choudhury
+PLAYER_ID=
 ```
 
-The service-role key is a secret. It must only be used on the server.
+- `BSD_API_KEY` authenticates requests to the BSD API.
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` connect the server to Supabase. The service-role key is secret and must only be used server-side.
+- `CRON_SECRET` protects the refresh and worker endpoints. The server also accepts `SUPABASE_CRON_SECRET` when configured.
+- `PLAYER_NAME` identifies the tracked player. Set `PLAYER_ID` if name search is ambiguous.
 
-## 4. Local setup
+The browser-side lineup subscription also needs:
 
-Install Node.js 20+.
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+```
 
-Then:
+Never commit API keys, Supabase service-role keys or cron secrets.
+
+## Local development
+
+Use Node.js 20 or later:
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Edit `.env.local` and add the three secrets plus:
-
-```env
-PLAYER_NAME=Hamza Choudhury
-PLAYER_ID=
-CRON_SECRET=make-this-a-long-random-secret
-```
-
-Start the site:
+Fill in the environment variables, then start the app:
 
 ```bash
 npm run dev
 ```
 
-Visit http://localhost:3000
+Run the SQL schema and the applicable migrations in `supabase/` against your Supabase project.
 
-The first page will be empty until you refresh the data.
+## Triggering a refresh
 
-## 5. First data refresh
-
-Call the refresh endpoint with your secret:
+The full player-page refresh endpoint is:
 
 ```bash
 curl -H "Authorization: Bearer YOUR_CRON_SECRET" http://localhost:3000/api/refresh
 ```
 
-Then reload the homepage.
+The application also exposes protected worker endpoints:
 
-If player-name search selects the wrong player, find Hamza's API-Football player ID and set:
+- `/api/football-scheduler` for fixture discovery, live-match and post-match scheduling work
+- `/api/lineup-worker` for checking the official team sheet during the lineup window
 
-```env
-PLAYER_ID=123456
-```
+The configured scheduler should call the relevant worker endpoints with the required Bearer secret. The GitHub Actions workflow named `refresh.yml` checks that the matching production deployment is live; it is not the recurring football-data scheduler.
 
-## 6. GitHub
+## API usage
 
-Create a new GitHub repository called `did-hamza-play`.
-
-Push this project:
-
-```bash
-git init
-git add .
-git commit -m "Initial Did Hamza Play site"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/did-hamza-play.git
-git push -u origin main
-```
-
-## 7. Vercel
-
-Import the GitHub repository into Vercel.
-
-Add these Environment Variables in Vercel:
-
-- `API_FOOTBALL_KEY`
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `CRON_SECRET`
-- `PLAYER_NAME`
-- `PLAYER_ID` (optional)
-
-Deploy.
-
-## 8. Updating automatically
-
-The free Vercel Hobby plan only supports daily cron execution. For this project, that is not ideal on matchdays.
-
-The included GitHub Actions workflow is designed to call the refresh endpoint every 30 minutes. Add these GitHub repository secrets:
-
-- `SITE_URL` — e.g. `https://didhamzplay.com`
-- `CRON_SECRET` — the same value used in Vercel
-
-The workflow is in `.github/workflows/refresh.yml`.
-
-If you prefer not to use GitHub Actions, Vercel Cron can be used, but more frequent-than-daily cron requires Vercel Pro.
-
-## 9. Domain
-
-You can buy a domain from Cloudflare Registrar or another registrar.
-
-For example:
-
-`didhamzplay.com`
-
-Then in Vercel:
-
-Project -> Settings -> Domains -> Add
-
-Enter the domain. Vercel will show the DNS records you need to add.
-
-## 10. Important API quota note
-
-API-Football's free plan has 100 requests/day. The refresh code deliberately uses a small number of calls and stores the result in Supabase.
-
-Do not configure a refresh job every few minutes. It would burn through the quota.
-
-## 11. Classification logic
-
-The site intentionally uses conservative labels:
-
-- Started
-- Substitute (played)
-- Unused substitute
-- Injured
-- Suspended
-- Not selected
-
-It does not label a player "dropped" merely because he wasn't selected. That would require an additional reliable source or explicit reporting.
-
-## 12. Production improvements
-
-Before launching publicly, consider:
-
-- Add a second source for injury/news verification.
-- Add a manual admin refresh button.
-- Add historical match cards.
-- Add an About/Data Sources page.
-- Add analytics.
-- Add Open Graph/social preview images.
-- Add monitoring/error alerts.
-- Expand the database so the same code can support multiple players.
-
+BSD API requests are tracked by the application, and rate-limit protection is in place. Configure refresh scheduling with the limits of your BSD plan in mind; do not assume a fixed request allowance from the old API-Football documentation.
 
 ## Live lineup updates
 
-Near kick-off, the browser subscribes to a restricted Supabase Realtime status table. It receives only the fields displayed in the team-sheet card and does not poll a Vercel route.
-
-For local development, configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` alongside the server-side Supabase credentials.
+Near kick-off, the browser subscribes to a restricted Supabase Realtime feed for lineup status. It receives only the fields needed by the team-sheet card and does not poll a Vercel route for those updates.
