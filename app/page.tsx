@@ -1542,14 +1542,6 @@ export default async function Home() {
                 </div>
                 <div className={styles.liveAffiliateActions}>
                   <a
-                    className={styles.liveAffiliateText}
-                    href="https://baji1145.com/af/nOzcx4ip/hamza"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Bet in-play
-                  </a>
-                  <a
                     className={styles.hamzaAffiliateQrLink}
                     href="https://baji1145.com/af/nOzcx4ip/hamza"
                     target="_blank"
@@ -1560,8 +1552,8 @@ export default async function Home() {
                     <Image
                       src="/hamza-affiliate-qr.svg"
                       alt="QR code for Hamza&apos;s affiliate betting link"
-                      width={30}
-                      height={30}
+                      width={42}
+                      height={42}
                       className={styles.hamzaAffiliateQrImage}
                     />
                   </a>
