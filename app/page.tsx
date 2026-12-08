@@ -1819,6 +1819,25 @@ export default async function Home() {
               </div>
             </div>
           </section>
+          <footer className={styles.footer}>
+            <p className={styles.footerFollow}>
+              Follow Did Hamza Play on Facebook for match updates.
+            </p>
+            <p className={styles.footerResponsible}>
+              18+ only. Please bet responsibly and only wager what you can afford to lose.{" "}
+              <a
+                href="https://baji1145.com/af/nOzcx4ip/hamza"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Visit Baji
+              </a>{" "}
+              (affiliate link).
+            </p>
+            <p className={styles.footerCopyright}>
+              Copyright © {new Date().getFullYear()} Did Hamza Play. All rights reserved.
+            </p>
+          </footer>
         </div>
       </div>
     </main>
