@@ -274,20 +274,30 @@
   letter-spacing:normal;
 }
 .footer p { margin:0; }
-.footerFacebook {
+.footerFacebookRow {
   display:inline-flex;
   align-items:center;
   gap:8px;
+}
+.footerFacebookIcon {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;
+  height:24px;
+  text-decoration:none;
+}
+.footerFacebookText {
   color:#1d4f91;
   font-size:13px;
   font-weight:800;
   text-decoration:none;
 }
-.footerFacebook:hover { text-decoration:underline; text-underline-offset:3px; }
+.footerFacebookIcon:hover,.footerFacebookText:hover { text-decoration:underline; text-underline-offset:3px; }
 .footerResponsible { color:#45556b; }
 .footerResponsible a {
   color:#1d4f91;
-  font-weight:800;
+  font-weight:500;
   text-decoration:underline;
   text-underline-offset:2px;
 }
