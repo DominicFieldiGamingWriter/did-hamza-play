@@ -184,7 +184,7 @@ async function refreshSharedLiveFixtures() {
       updatedRows.push(row);
       continue;
     }
-    if (!due(row.checked_at, LIVE_MS - 5000)) {
+    if (!due(row.checked_at, LIVE_MS - 30000)) {
       updatedRows.push(row);
       continue;
     }
@@ -270,7 +270,7 @@ async function refreshSharedLiveFixtures() {
 }
 
 async function updateLive(snapshot: any, fixture: any, eventId: number, kickoff: string, knownEvent?: any, sharedRecord?: any) {
-  if (!sharedRecord && !due(fixture?.targeted_checked_at, LIVE_MS - 5000)) return { action: "live_not_due" };
+  if (!sharedRecord && !due(fixture?.targeted_checked_at, LIVE_MS - 30000)) return { action: "live_not_due" };
   const sharedSnapshot = sharedRecord?.snapshot ?? null;
   const event = sharedSnapshot ?? knownEvent ?? await withBsdUsageContext({ job_type: "live_match_status", fixture_id: eventId }, () => getEvent(eventId));
   if (!event) throw new Error("BSD did not return the tracked match.");
