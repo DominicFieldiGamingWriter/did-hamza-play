@@ -1448,9 +1448,7 @@ export default async function Home() {
               height={126}
               preload
             />
-            <div className={latestPlayed ? styles.answerPillYes : styles.answerPillNo}>
-              {latestPlayed ? "YES" : "NO"}
-            </div>
+
           </div>
         </header>
 
@@ -1459,9 +1457,12 @@ export default async function Home() {
             <section className={styles.livePanel}>
               <div className={styles.cardHeader}>
                 <div>
-                  <h2 className={styles.panelHeading}>Live Match</h2>
+                  <h2 className={styles.panelHeading}>Currently Playing</h2>
                   <div className={styles.cardDetail}>{liveDetail || "Live match updates"}</div>
                 </div>
+                <span className={styles.liveBadge}>
+                  {awaitingFullTimeResult ? "AWAITING FULL TIME" : "LIVE"}
+                </span>
               </div>
 
               <div className={styles.scoreline + " " + styles.prominentTeams}>
@@ -1527,11 +1528,14 @@ export default async function Home() {
             <section className={styles.panel}>
               <div className={styles.cardHeader}>
                 <div>
-                  <h2 className={styles.panelHeading}>Last Match</h2>
+                  <h2 className={styles.panelHeading}>Last Completed Match</h2>
                   <div className={styles.cardDetail}>
                     {latestDate ? formatDate(latestDate) : "Date unavailable"}
                   </div>
                 </div>
+                <span className={latestPlayed ? styles.matchAnswerPillYes : styles.matchAnswerPillNo}>
+                  {latestPlayed ? "YES" : "NO"}
+                </span>
               </div>
               <div className={styles.scoreline + " " + styles.prominentTeams}>
                 <div className={styles.team}>
