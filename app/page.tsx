@@ -1560,7 +1560,7 @@ export default async function Home() {
             </section>
           )}
 
-          {!liveFixture && next && (
+          {next && (
             <section className={styles.panel + " " + styles.nextMatchPanel}>
               <div className={styles.cardHeader}>
                 <div>
