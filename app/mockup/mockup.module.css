@@ -104,6 +104,12 @@
   object-fit:contain;
 }
 .livePanel .cardHeader { align-items:center; }
+.livePanel .hamzaAffiliateQrLink {
+  width:30px;
+  height:30px;
+  flex-basis:30px;
+  border-radius:5px;
+}
 .liveAffiliateActions {
   display:flex;
   align-items:center;
