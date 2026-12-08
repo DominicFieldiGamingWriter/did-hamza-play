@@ -6,6 +6,39 @@ import type { Metadata } from "next";
 
 const ODDS_AFFILIATE_URL: string | null = "https://baji1145.com/af/nOzcx4ip/hamza"; // Add Hamza's own affiliate URL here when available.
 
+function MiniOddsLink({ label, price }: { label: string; price: string }) {
+  const content = (
+    <>
+      <span>{label}</span>
+      <strong>{price}</strong>
+    </>
+  );
+
+  if (!ODDS_AFFILIATE_URL) {
+    return (
+      <span
+        className={styles.miniOddPending}
+        aria-disabled="true"
+        title="Affiliate link will be added when available"
+      >
+        {content}
+      </span>
+    );
+  }
+
+  return (
+    <a
+      className={styles.miniOddLink}
+      href={ODDS_AFFILIATE_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open betting link for ${label} odds`}
+    >
+      {content}
+    </a>
+  );
+}
+
 function OddsButton({ label, price }: { label: string; price: string }) {
   const content = (
     <>
@@ -1691,9 +1724,9 @@ export default async function Home() {
                       </div>
                       {hasComplete1X2(odds?.oneXTwo) ? (
                         <div className={styles.miniOdds}>
-                          <span>1</span><strong>{formatOddsPrice(odds.oneXTwo.home)}</strong>
-                          <span>X</span><strong>{formatOddsPrice(odds.oneXTwo.draw)}</strong>
-                          <span>2</span><strong>{formatOddsPrice(odds.oneXTwo.away)}</strong>
+                          <MiniOddsLink label="1" price={formatOddsPrice(odds.oneXTwo.home)} />
+                          <MiniOddsLink label="X" price={formatOddsPrice(odds.oneXTwo.draw)} />
+                          <MiniOddsLink label="2" price={formatOddsPrice(odds.oneXTwo.away)} />
                         </div>
                       ) : null}
                     </div>
@@ -1724,9 +1757,9 @@ export default async function Home() {
                       </div>
                       {hasComplete1X2(odds?.oneXTwo) ? (
                         <div className={styles.miniOdds}>
-                          <span>1</span><strong>{formatOddsPrice(odds.oneXTwo.home)}</strong>
-                          <span>X</span><strong>{formatOddsPrice(odds.oneXTwo.draw)}</strong>
-                          <span>2</span><strong>{formatOddsPrice(odds.oneXTwo.away)}</strong>
+                          <MiniOddsLink label="1" price={formatOddsPrice(odds.oneXTwo.home)} />
+                          <MiniOddsLink label="X" price={formatOddsPrice(odds.oneXTwo.draw)} />
+                          <MiniOddsLink label="2" price={formatOddsPrice(odds.oneXTwo.away)} />
                         </div>
                       ) : null}
                     </div>
@@ -1753,9 +1786,9 @@ export default async function Home() {
                       </div>
                       {hasComplete1X2(odds?.oneXTwo) ? (
                         <div className={styles.miniOdds}>
-                          <span>1</span><strong>{formatOddsPrice(odds.oneXTwo.home)}</strong>
-                          <span>X</span><strong>{formatOddsPrice(odds.oneXTwo.draw)}</strong>
-                          <span>2</span><strong>{formatOddsPrice(odds.oneXTwo.away)}</strong>
+                          <MiniOddsLink label="1" price={formatOddsPrice(odds.oneXTwo.home)} />
+                          <MiniOddsLink label="X" price={formatOddsPrice(odds.oneXTwo.draw)} />
+                          <MiniOddsLink label="2" price={formatOddsPrice(odds.oneXTwo.away)} />
                         </div>
                       ) : null}
                     </div>
