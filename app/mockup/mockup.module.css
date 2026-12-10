@@ -301,7 +301,7 @@
   min-width:0;
   flex-direction:column;
   align-items:flex-start;
-  gap:11px;
+  gap:13px;
 }
 .footerQrLink {
   display:block;
@@ -324,31 +324,32 @@
 .footerFacebookRow {
   display:inline-flex;
   align-items:center;
-  gap:8px;
+  gap:10px;
 }
 .footerFacebookIcon {
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  width:24px;
-  height:24px;
+  width:28px;
+  height:28px;
   text-decoration:none;
 }
 .footerFacebookText {
   color:#1d4f91;
-  font-size:13px;
+  font-size:16px;
+  line-height:1.25;
   font-weight:800;
   text-decoration:none;
 }
 .footerFacebookIcon:hover,.footerFacebookText:hover { text-decoration:underline; text-underline-offset:3px; }
-.footerResponsible { color:#45556b; }
+.footerResponsible { color:#45556b; font-size:13px; line-height:1.45; }
 .footerResponsible a {
   color:#1d4f91;
   font-weight:500;
   text-decoration:underline;
   text-underline-offset:2px;
 }
-.footerCopyright { color:#9aa5b3; font-size:10px; }
+.footerCopyright { color:#9aa5b3; font-size:11.5px; line-height:1.4; }
 @media (max-width: 760px) {
   .root { padding:24px 14px 42px; }
   .siteHeader { column-gap:7px; row-gap:5px; padding-top:4px; }
