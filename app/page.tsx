@@ -1848,14 +1848,15 @@ export default async function Home() {
                   </a>
                 </div>
                 <p className={styles.footerResponsible}>
-                  <strong>18+ only. Please bet responsibly.</strong>{" "}
-                  <a
-                    href={ODDS_AFFILIATE_URL ?? undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Visit Baji
-                  </a>
+                  <strong>
+                    <a
+                      href={ODDS_AFFILIATE_URL ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Visit Baji
+                    </a>{"\u00A0"}18+ only. Please bet responsibly.
+                  </strong>
                 </p>
                 <p className={styles.footerCopyright}>
                   Copyright © {new Date().getFullYear()} Did Hamza Play. All rights reserved.
