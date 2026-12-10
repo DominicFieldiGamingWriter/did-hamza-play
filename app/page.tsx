@@ -1873,8 +1873,8 @@ export default async function Home() {
                   className={styles.footerQrImage}
                   src="/hamza-affiliate-qr.svg"
                   alt="Baji affiliate QR code for Hamza"
-                  width={104}
-                  height={104}
+                  width={132}
+                  height={132}
                   unoptimized
                 />
               </a>

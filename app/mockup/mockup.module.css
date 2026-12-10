@@ -277,7 +277,7 @@
   display:flex;
   align-items:center;
   margin-top:0;
-  padding:19px 22px;
+  padding:16px 22px;
   background:#f8fafc;
   border:1px solid #dce5ee;
   border-radius:18px;
@@ -305,10 +305,12 @@
 }
 .footerQrLink {
   display:block;
-  flex:0 0 104px;
-  width:104px;
-  height:104px;
-  border-radius:8px;
+  flex:0 0 132px;
+  width:132px;
+  height:132px;
+  border:1px solid #dce5ee;
+  border-radius:10px;
+  background:#fff;
   overflow:hidden;
   line-height:0;
 }
@@ -391,7 +393,7 @@
   .footer { line-height:1.5; }
   .footerLayout { gap:12px; }
   .footerCopy { gap:9px; }
-  .footerQrLink { flex-basis:76px; width:76px; height:76px; }
+  .footerQrLink { flex-basis:88px; width:88px; height:88px; }
 }
 
 /* Shared emphasis for the most recent result and next fixture team names. */
