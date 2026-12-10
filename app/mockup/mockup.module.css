@@ -275,6 +275,7 @@
 .bioText p:last-child { margin-bottom:0; }
 .footer {
   display:flex;
+  text-align:left;
   align-items:center;
   margin-top:0;
   padding:16px 22px;
