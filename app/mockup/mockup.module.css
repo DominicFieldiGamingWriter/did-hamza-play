@@ -290,7 +290,7 @@
 }
 .footerLayout {
   display:flex;
-  align-items:center;
+  align-items:flex-start;
   justify-content:space-between;
   gap:20px;
   width:100%;
@@ -323,7 +323,7 @@
 .footer p { margin:0; }
 .footerFacebookRow {
   display:inline-flex;
-  align-items:center;
+  align-items:flex-start;
   gap:10px;
 }
 .footerFacebookIcon {
