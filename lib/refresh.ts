@@ -3582,11 +3582,23 @@ export async function refreshPlayerPage(
   // different, confirmed final fixture. This avoids posting historical data
   // during an initial load and avoids reposting during routine refreshes.
   const previousLastFixture = existingPageState?.last_fixture ?? null;
-  if (isNewConfirmedFixture(previousLastFixture, payload.last_fixture)) {
+  const isNewFacebookFixture = isNewConfirmedFixture(previousLastFixture, payload.last_fixture);
+  const previousFacebookFixtureId = Number(previousLastFixture?.id ?? previousLastFixture?.event_id);
+  const currentFacebookFixtureId = Number(payload.last_fixture?.id ?? payload.last_fixture?.event_id);
+  const previousFacebookKickoff = getFixtureKickoff(previousLastFixture);
+  const currentFacebookKickoff = getFixtureKickoff(payload.last_fixture);
+  const isSameFacebookFixtureInstance =
+    previousFacebookFixtureId > 0 &&
+    previousFacebookFixtureId === currentFacebookFixtureId &&
+    Boolean(previousFacebookKickoff && currentFacebookKickoff) &&
+    Math.abs(Date.parse(String(previousFacebookKickoff)) - Date.parse(String(currentFacebookKickoff))) < 60_000;
+
+  if (isNewFacebookFixture || isSameFacebookFixtureInstance) {
     try {
       const facebookResult = await publishHamzaFacebookMatchResult(
         payload.last_fixture,
-        actualPlayerName
+        actualPlayerName,
+        { retryFailedOnly: !isNewFacebookFixture }
       );
       if (facebookResult.status !== "published" && facebookResult.status !== "already_claimed" &&
           facebookResult.status !== "disabled") {

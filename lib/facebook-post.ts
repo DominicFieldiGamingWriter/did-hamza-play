@@ -42,6 +42,14 @@ function isConfirmedFinalFixture(fixture: FixtureLike, expectedId?: number): boo
  * Requiring an existing fixture prevents an initial data load from back-posting
  * an old match when this feature is first enabled.
  */
+export function shouldRetryFailedFacebookPost(
+  status: unknown,
+  savedTokenFingerprint: string | null | undefined,
+  currentTokenFingerprint: string
+): boolean {
+  return status === "failed" && savedTokenFingerprint !== currentTokenFingerprint;
+}
+
 export function isNewConfirmedFixture(previousFixture: FixtureLike, nextFixture: FixtureLike): boolean {
   const nextId = fixtureId(nextFixture);
   const previousId = fixtureId(previousFixture);

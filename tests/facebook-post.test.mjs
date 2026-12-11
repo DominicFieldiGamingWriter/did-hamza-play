@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildHamzaFacebookPost, getPreMatchFavourite, isNewConfirmedFixture } from "../lib/facebook-post.ts";
+import { buildHamzaFacebookPost, getPreMatchFavourite, isNewConfirmedFixture, shouldRetryFailedFacebookPost } from "../lib/facebook-post.ts";
 
 const previous = {
   id: 214197,
@@ -119,4 +119,23 @@ test("the appearance is not guessed from missing player status", () => {
   const post = buildHamzaFacebookPost(westHamDraw, closingOddsWestHamFavourite);
   assert.match(post.message, /Did Hamza Choudhury play in this game\?/);
   assert.doesNotMatch(post.message, /started and played|Goals:|Assists:/);
+});
+
+
+test("a failed Facebook post is retried when the configured Page token changes", () => {
+  assert.equal(shouldRetryFailedFacebookPost("failed", "old-fingerprint", "new-fingerprint"), true);
+});
+
+test("a legacy failed post without a fingerprint can be retried once under the new logic", () => {
+  assert.equal(shouldRetryFailedFacebookPost("failed", null, "current-fingerprint"), true);
+});
+
+test("published, pending, and ambiguous posts are not automatically retried", () => {
+  assert.equal(shouldRetryFailedFacebookPost("published", "old-fingerprint", "new-fingerprint"), false);
+  assert.equal(shouldRetryFailedFacebookPost("pending", "old-fingerprint", "new-fingerprint"), false);
+  assert.equal(shouldRetryFailedFacebookPost("needs_review", "old-fingerprint", "new-fingerprint"), false);
+});
+
+test("a failed post is not retried repeatedly with the same token", () => {
+  assert.equal(shouldRetryFailedFacebookPost("failed", "same-fingerprint", "same-fingerprint"), false);
 });
