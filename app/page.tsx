@@ -1766,8 +1766,8 @@ export default async function Home() {
                               <span className={styles.miniOddsMarket}>BTTS</span>
                               {numericPrice(odds?.btts?.yes) !== null ? (
                                 <>
-                                  <span className={styles.miniOddsOutcomeYes}>YES</span>
-                                  <MiniOddsLink compact label="BTTS Yes" price={formatOddsPrice(odds.btts.yes)} />
+                                  <span className={styles.miniOddsOutcomeYes}>Y</span>
+                                  <MiniOddsLink compact label="BTTS Y" price={formatOddsPrice(odds.btts.yes)} />
                                 </>
                               ) : null}
                               {numericPrice(odds?.btts?.yes) !== null && numericPrice(odds?.btts?.no) !== null ? (
@@ -1775,8 +1775,8 @@ export default async function Home() {
                               ) : null}
                               {numericPrice(odds?.btts?.no) !== null ? (
                                 <>
-                                  <span className={styles.miniOddsOutcomeNo}>NO</span>
-                                  <MiniOddsLink compact label="BTTS No" price={formatOddsPrice(odds.btts.no)} />
+                                  <span className={styles.miniOddsOutcomeNo}>N</span>
+                                  <MiniOddsLink compact label="BTTS N" price={formatOddsPrice(odds.btts.no)} />
                                 </>
                               ) : null}
                             </div>
@@ -1824,8 +1824,8 @@ export default async function Home() {
                               <span className={styles.miniOddsMarket}>BTTS</span>
                               {numericPrice(odds?.btts?.yes) !== null ? (
                                 <>
-                                  <span className={styles.miniOddsOutcomeYes}>YES</span>
-                                  <MiniOddsLink compact label="BTTS Yes" price={formatOddsPrice(odds.btts.yes)} />
+                                  <span className={styles.miniOddsOutcomeYes}>Y</span>
+                                  <MiniOddsLink compact label="BTTS Y" price={formatOddsPrice(odds.btts.yes)} />
                                 </>
                               ) : null}
                               {numericPrice(odds?.btts?.yes) !== null && numericPrice(odds?.btts?.no) !== null ? (
@@ -1833,8 +1833,8 @@ export default async function Home() {
                               ) : null}
                               {numericPrice(odds?.btts?.no) !== null ? (
                                 <>
-                                  <span className={styles.miniOddsOutcomeNo}>NO</span>
-                                  <MiniOddsLink compact label="BTTS No" price={formatOddsPrice(odds.btts.no)} />
+                                  <span className={styles.miniOddsOutcomeNo}>N</span>
+                                  <MiniOddsLink compact label="BTTS N" price={formatOddsPrice(odds.btts.no)} />
                                 </>
                               ) : null}
                             </div>
@@ -1878,8 +1878,8 @@ export default async function Home() {
                               <span className={styles.miniOddsMarket}>BTTS</span>
                               {numericPrice(odds?.btts?.yes) !== null ? (
                                 <>
-                                  <span className={styles.miniOddsOutcomeYes}>YES</span>
-                                  <MiniOddsLink compact label="BTTS Yes" price={formatOddsPrice(odds.btts.yes)} />
+                                  <span className={styles.miniOddsOutcomeYes}>Y</span>
+                                  <MiniOddsLink compact label="BTTS Y" price={formatOddsPrice(odds.btts.yes)} />
                                 </>
                               ) : null}
                               {numericPrice(odds?.btts?.yes) !== null && numericPrice(odds?.btts?.no) !== null ? (
@@ -1887,8 +1887,8 @@ export default async function Home() {
                               ) : null}
                               {numericPrice(odds?.btts?.no) !== null ? (
                                 <>
-                                  <span className={styles.miniOddsOutcomeNo}>NO</span>
-                                  <MiniOddsLink compact label="BTTS No" price={formatOddsPrice(odds.btts.no)} />
+                                  <span className={styles.miniOddsOutcomeNo}>N</span>
+                                  <MiniOddsLink compact label="BTTS N" price={formatOddsPrice(odds.btts.no)} />
                                 </>
                               ) : null}
                             </div>
