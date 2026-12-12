@@ -1921,6 +1921,22 @@ export default async function Home() {
                     Follow on Facebook
                   </a>
                 </div>
+            <div className={styles.footerBottom}>
+              <p className={styles.footerResponsible}>
+                <strong>
+                  <a
+                    href={ODDS_AFFILIATE_URL ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Visit Baji
+                  </a>{"\u00A0"}18+ only. Please bet responsibly.
+                </strong>
+              </p>
+              <p className={styles.footerCopyright}>
+                Copyright © {new Date().getFullYear()} Did Hamza Play. All rights reserved.
+              </p>
+            </div>
               </div>
               <a
                 className={styles.footerQrLink}
@@ -1940,22 +1956,7 @@ export default async function Home() {
                 />
               </a>
             </div>
-            <div className={styles.footerBottom}>
-              <p className={styles.footerResponsible}>
-                <strong>
-                  <a
-                    href={ODDS_AFFILIATE_URL ?? undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Visit Baji
-                  </a>{"\u00A0"}18+ only. Please bet responsibly.
-                </strong>
-              </p>
-              <p className={styles.footerCopyright}>
-                Copyright © {new Date().getFullYear()} Did Hamza Play. All rights reserved.
-              </p>
-            </div>
+
           </footer>
         </div>
       </div>
