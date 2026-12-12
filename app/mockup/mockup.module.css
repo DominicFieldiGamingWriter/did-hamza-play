@@ -282,10 +282,11 @@
 .bioText p:last-child { margin-bottom:0; }
 .footer {
   display:flex;
-  text-align:left;
-  align-items:center;
+  flex-direction:column;
+  align-items:stretch;
+  gap:14px;
   margin-top:0;
-  padding:16px 22px;
+  padding:18px 22px 14px;
   background:#f8fafc;
   border:1px solid #dce5ee;
   border-radius:18px;
@@ -298,10 +299,11 @@
 }
 .footerLayout {
   display:flex;
-  align-items:flex-start;
+  align-items:center;
   justify-content:space-between;
   gap:20px;
   width:100%;
+  min-height:132px;
 }
 .footerCopy {
   display:flex;
@@ -309,7 +311,7 @@
   min-width:0;
   flex-direction:column;
   align-items:flex-start;
-  gap:13px;
+  justify-content:center;
 }
 .footerQrLink {
   display:block;
@@ -329,35 +331,20 @@
   object-fit:contain;
 }
 .footer p { margin:0; }
+.footerBottom {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 22px;
+  width:100%;
+  padding-top:10px;
+  border-top:1px solid #e3e9ef;
+}
 .footerFacebookRow {
   display:inline-flex;
-  align-items:flex-start;
+  align-items:center;
   gap:10px;
 }
-.footerFacebookIcon {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  width:28px;
-  height:28px;
-  text-decoration:none;
-}
-.footerFacebookText {
-  color:#1d4f91;
-  font-size:16px;
-  line-height:1.25;
-  font-weight:800;
-  text-decoration:none;
-}
-.footerFacebookIcon:hover,.footerFacebookText:hover { text-decoration:underline; text-underline-offset:3px; }
-.footerResponsible { color:#45556b; font-size:13px; line-height:1.45; }
-.footerResponsible a {
-  color:#1d4f91;
-  font-weight:800;
-  text-decoration:underline;
-  text-underline-offset:2px;
-}
-.footerCopyright { color:#9aa5b3; font-size:11.5px; line-height:1.4; }
 @media (max-width: 760px) {
   .root { padding:24px 14px 42px; }
   .siteHeader { column-gap:7px; row-gap:5px; padding-top:4px; }
@@ -400,10 +387,13 @@
   .appearanceHighlights > div { padding:10px 11px; }
   .appearanceHighlights strong { font-size:19px; }
   .appearanceNarrative { font-size:15px; }
-  .footer { line-height:1.5; }
-  .footerLayout { gap:12px; }
-  .footerCopy { gap:9px; }
+  .footer { gap:10px; padding:14px; line-height:1.5; }
+  .footerLayout { min-height:88px; gap:12px; }
+  .footerCopy { gap:0; }
   .footerQrLink { flex-basis:88px; width:88px; height:88px; }
+  .footerBottom { align-items:flex-start; flex-wrap:wrap; gap:6px 14px; padding-top:8px; }
+  .footerResponsible { font-size:11px; }
+  .footerCopyright { font-size:10.5px; }
 }
 
 /* Shared emphasis for the most recent result and next fixture team names. */
