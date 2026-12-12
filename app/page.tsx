@@ -104,7 +104,7 @@ export const metadata: Metadata = {
 import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "../lib/supabase";
 import { getEventOdds } from "../lib/bsd";
-import { isSameFixtureInstance } from "../lib/fixture-lifecycle";
+import { isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
 
 
 const getCachedPlayerPage = unstable_cache(
@@ -1427,11 +1427,31 @@ export default async function Home() {
       ?.status ??
     null;
 
+  const liveFixtureId = Number(liveFixture?.id ?? liveFixture?.event_id);
+  const liveFixtureKickoff = dateValue(liveFixture);
+  const matchingLiveSelections = [
+    data.player_status?.live_match,
+    data.player_status?.next_match
+  ].filter((selection: any) =>
+    isSelectionForFixtureInstance(selection, liveFixtureId, liveFixtureKickoff)
+  );
+  const confirmedLiveSelection = matchingLiveSelections.find((selection: any) =>
+    ["confirmed_start", "confirmed_bench", "confirmed_not_in_squad"].includes(
+      String(selection?.status ?? selection?.type ?? "")
+    )
+  );
+  const liveSelectionStatus = confirmedLiveSelection ?? matchingLiveSelections[0] ?? null;
+  const liveSelectionType = String(liveSelectionStatus?.status ?? liveSelectionStatus?.type ?? "");
+  const lineupFallbackStatus = liveSelectionType === "confirmed_start"
+    ? "started"
+    : ["confirmed_bench", "confirmed_not_in_squad"].includes(liveSelectionType)
+      ? "not_playing"
+      : "unknown";
+  const liveFixtureCurrentStatus = String(liveFixture?.player_status?.current_status ?? "unknown");
   const liveCurrentStatus =
-    liveFixture
-      ?.player_status
-      ?.current_status ??
-    "unknown";
+    liveFixtureCurrentStatus !== "unknown"
+      ? liveFixtureCurrentStatus
+      : lineupFallbackStatus;
 
   const liveCurrentStatusMinute =
     liveFixture
