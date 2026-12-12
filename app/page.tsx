@@ -1640,11 +1640,11 @@ export default async function Home() {
                   <div className={styles.matchDetailHeading}>GOALSCORERS</div>
                   <div className={styles.matchDetailSide}>
                     <span>{teamName(lastFixture, "home")}</span>
-                    <strong>{homeGoals.length > 0 ? homeGoals.map((goal: any) => formatGoal(goal)).join(" · ") : "None recorded"}</strong>
+                    <strong>{homeGoals.length > 0 ? homeGoals.map((goal: any) => formatGoal(goal)).join(" · ") : "—"}</strong>
                   </div>
                   <div className={styles.matchDetailSide}>
                     <span>{teamName(lastFixture, "away")}</span>
-                    <strong>{awayGoals.length > 0 ? awayGoals.map((goal: any) => formatGoal(goal)).join(" · ") : "None recorded"}</strong>
+                    <strong>{awayGoals.length > 0 ? awayGoals.map((goal: any) => formatGoal(goal)).join(" · ") : "—"}</strong>
                   </div>
                 </div>
 
@@ -1652,11 +1652,11 @@ export default async function Home() {
                   <div className={styles.matchDetailHeading}>ASSISTS</div>
                   <div className={styles.matchDetailSide}>
                     <span>{teamName(lastFixture, "home")}</span>
-                    <strong>{homeAssists.length > 0 ? homeAssists.map((goal: any) => `${surname(goal.assist_name)} ${formatMinute(goal.minute)}`).join(" · ") : "None recorded"}</strong>
+                    <strong>{homeAssists.length > 0 ? homeAssists.map((goal: any) => `${surname(goal.assist_name)} ${formatMinute(goal.minute)}`).join(" · ") : "—"}</strong>
                   </div>
                   <div className={styles.matchDetailSide}>
                     <span>{teamName(lastFixture, "away")}</span>
-                    <strong>{awayAssists.length > 0 ? awayAssists.map((goal: any) => `${surname(goal.assist_name)} ${formatMinute(goal.minute)}`).join(" · ") : "None recorded"}</strong>
+                    <strong>{awayAssists.length > 0 ? awayAssists.map((goal: any) => `${surname(goal.assist_name)} ${formatMinute(goal.minute)}`).join(" · ") : "—"}</strong>
                   </div>
                 </div>
 
@@ -1686,7 +1686,7 @@ export default async function Home() {
                   ) : (
                     <div className={styles.matchDetailRedCardRow}>
                       <span>—</span>
-                      <strong>None recorded</strong>
+                      <strong>none</strong>
                     </div>
                   )}
                 </div>
