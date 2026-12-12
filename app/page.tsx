@@ -1686,7 +1686,7 @@ export default async function Home() {
                   ) : (
                     <div className={styles.matchDetailRedCardRow}>
                       <span>—</span>
-                      <strong>none</strong>
+                      <strong>None</strong>
                     </div>
                   )}
                 </div>
