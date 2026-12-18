@@ -1,9 +1,6 @@
 "use client";
 
-import { useState } from "react";
 import styles from "./share-widget.module.css";
-
-type Language = "en" | "es";
 
 type Appearance = {
   played: boolean;
@@ -23,29 +20,29 @@ type Props = {
   siteUrl: string;
 };
 
-function appearancePhrase(appearance: Appearance, spanish: boolean) {
+function appearancePhrase(appearance: Appearance) {
   const notInSquad = /not in the squad/i.test(appearance.summary ?? "");
-  if (notInSquad) return spanish ? "no estuvo en la convocatoria" : "was not in the squad";
+  if (notInSquad) return "was not in the squad";
   if (appearance.subbedOnMinute !== null && appearance.subbedOnMinute !== undefined) {
-    return spanish ? "entró desde la banca" : "came on as a substitute";
+    return "came on as a substitute";
   }
   if (!appearance.played) {
-    return spanish ? "quedó en la banca sin ingresar" : "was an unused substitute";
+    return "was an unused substitute";
   }
   if (appearance.started && appearance.subbedOffMinute !== null && appearance.subbedOffMinute !== undefined) {
     const minutes = appearance.minutes ?? appearance.subbedOffMinute;
-    return spanish ? `fue titular y salió reemplazado tras ${minutes} minutos` : `started and was substituted off after ${minutes} minutes`;
+    return `started and was substituted off after ${minutes} minutes`;
   }
-  if (appearance.started) return spanish ? "fue titular" : "started";
-  return spanish ? "jugó" : "played";
+  if (appearance.started) return "started";
+  return "played";
 }
 
-function trackShare(platform: "facebook" | "x", language: Language) {
+function trackShare(platform: "facebook" | "x") {
   if (typeof window === "undefined") return;
   const gtag = (window as typeof window & {
     gtag?: (command: string, action: string, params?: Record<string, unknown>) => void;
   }).gtag;
-  gtag?.("event", "share_click", { platform, player: "Hamza Choudhury", language });
+  gtag?.("event", "share_click", { platform, player: "Hamza Choudhury", language: "en" });
 }
 
 export default function ShareWidget({
@@ -56,22 +53,18 @@ export default function ShareWidget({
   appearance,
   siteUrl
 }: Props) {
-  const [language, setLanguage] = useState<Language>("en");
-  const spanish = language === "es";
   const playerName = "Hamza Choudhury";
-  const status = appearancePhrase(appearance, spanish);
-  const playedText = appearance.played ? (spanish ? "Sí" : "Yes") : "No";
+  const status = appearancePhrase(appearance);
+  const playedText = appearance.played ? "Yes" : "No";
   const score = homeScore !== "—" && awayScore !== "—"
     ? `${homeScore}–${awayScore}`
-    : (spanish ? "marcador pendiente" : "score pending");
+    : "score pending";
 
-  const facebookText = spanish
-    ? `¿Jugó Hamza? ${playedText}. ${playerName} ${status} en ${homeTeam} vs ${awayTeam} (${score}). Revisa su participación, minutos jugados, goles y asistencias en DidHamzaPlay: ${siteUrl}`
-    : `Did Hamza play? ${playedText}. ${playerName} ${status} in ${homeTeam} vs ${awayTeam} (${score}). See his appearance, minutes played, goals and assists on DidHamzaPlay: ${siteUrl}`;
+  const facebookText =
+    `Did Hamza play? ${playedText}. ${playerName} ${status} in ${homeTeam} vs ${awayTeam} (${score}). See his appearance, minutes played, goals and assists on DidHamzaPlay: ${siteUrl}`;
 
-  const xText = spanish
-    ? `¿Jugó Hamza? ${playedText}. ${playerName} ${status} en ${homeTeam} vs ${awayTeam} (${score}). ${siteUrl}`
-    : `Did Hamza play? ${playedText}. ${playerName} ${status} in ${homeTeam} vs ${awayTeam} (${score}). ${siteUrl}`;
+  const xText =
+    `Did Hamza play? ${playedText}. ${playerName} ${status} in ${homeTeam} vs ${awayTeam} (${score}). ${siteUrl}`;
 
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(siteUrl)}&quote=${encodeURIComponent(facebookText)}`;
   const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(xText)}`;
@@ -81,12 +74,8 @@ export default function ShareWidget({
       <div className={styles.widget}>
         <div className={styles.header}>
           <h2 className={styles.title} id="hamza-share-title">
-            {spanish ? "Apoya a Hamza – comparte su último partido" : "Show your support for Hamza – share his latest match"}
+            Show your support for Hamza – share his latest match
           </h2>
-          <div className={styles.languageSwitch} aria-label="Share language">
-            <button type="button" className={language === "en" ? styles.languageActive : styles.languageButton} onClick={() => setLanguage("en")} aria-pressed={language === "en"}>EN</button>
-            <button type="button" className={language === "es" ? styles.languageActive : styles.languageButton} onClick={() => setLanguage("es")} aria-pressed={language === "es"}>ES</button>
-          </div>
         </div>
         <div className={styles.buttons}>
           <a
@@ -94,8 +83,8 @@ export default function ShareWidget({
             href={facebookUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={spanish ? "Compartir este partido en Facebook" : "Share this match on Facebook"}
-            onClick={() => trackShare("facebook", language)}
+            aria-label="Share this match on Facebook"
+            onClick={() => trackShare("facebook")}
           >
             FACEBOOK
           </a>
@@ -104,8 +93,8 @@ export default function ShareWidget({
             href={xUrl}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={spanish ? "Compartir este partido en X" : "Share this match on X"}
-            onClick={() => trackShare("x", language)}
+            aria-label="Share this match on X"
+            onClick={() => trackShare("x")}
           >
             X (TWITTER)
           </a>

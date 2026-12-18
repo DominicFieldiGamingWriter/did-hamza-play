@@ -25,33 +25,6 @@
   font-weight: 900;
   letter-spacing: -.4px;
 }
-.languageSwitch {
-  display: inline-flex;
-  flex: 0 0 auto;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid #40536a;
-  border-radius: 999px;
-  background: #182438;
-}
-.languageButton,
-.languageActive {
-  min-width: 38px;
-  min-height: 28px;
-  padding: 5px 9px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #bdcbd9;
-  font: inherit;
-  font-size: 10px;
-  font-weight: 900;
-  cursor: pointer;
-}
-.languageActive {
-  background: #ffffff;
-  color: #111a29;
-}
 .buttons {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
