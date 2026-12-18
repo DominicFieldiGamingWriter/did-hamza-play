@@ -1,5 +1,6 @@
 import Image from "next/image";
 import SelectionStatusCard from "./selection-status-card";
+import ShareWidget from "./share-widget";
 import styles from "./mockup/mockup.module.css";
 import { groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getLeagueById } from "../lib/bsd";
@@ -1716,6 +1717,24 @@ export default async function Home() {
                 </div>
               </div>
             </section>
+          )}
+
+          {showRecentMatch && (
+            <ShareWidget
+              homeTeam={teamName(lastFixture, "home")}
+              awayTeam={teamName(lastFixture, "away")}
+              homeScore={String(latestHomeScore ?? "—")}
+              awayScore={String(latestAwayScore ?? "—")}
+              appearance={{
+                played: latestPlayed,
+                started: appearance?.started === true,
+                summary: appearance?.summary ?? latestStatus?.summary ?? null,
+                minutes: appearance?.minutes ?? null,
+                subbedOnMinute: appearance?.subbed_on_minute ?? null,
+                subbedOffMinute: appearance?.subbed_off_minute ?? null
+              }}
+              siteUrl={process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.didhamzaplay.com"}
+            />
           )}
 
           {next && (
