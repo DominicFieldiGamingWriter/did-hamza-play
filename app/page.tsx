@@ -1874,7 +1874,7 @@ export default async function Home() {
             </section>
           )}
 
-          <section className={styles.panel}>
+          <section className={`${styles.panel} ${styles.upcomingFixturesPanel}`}>
             <div className={styles.sectionTop}>
               <h2>Upcoming matches</h2>
             </div>
