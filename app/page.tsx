@@ -5,7 +5,7 @@ import { groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getLeagueById } from "../lib/bsd";
 import type { Metadata } from "next";
 
-const ODDS_AFFILIATE_URL: string | null = "https://baji1145.com/af/nOzcx4ip/hamza"; // Add Hamza's own affiliate URL here when available.
+const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=hamza-bet-button&s2=didhamzaplay&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
 function MiniOddsLink({
   label,
@@ -1604,7 +1604,7 @@ export default async function Home() {
               </div>
               <a
                 className={styles.hamzaAffiliateLink}
-                href="https://baji1145.com/af/nOzcx4ip/hamza"
+                href="https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=hamza-bet-button&s2=didhamzaplay&id=3tra"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -1773,7 +1773,7 @@ export default async function Home() {
 
               <a
                 className={styles.hamzaAffiliateLink}
-                href="https://baji1145.com/af/nOzcx4ip/hamza"
+                href="https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=hamza-bet-button&s2=didhamzaplay&id=3tra"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -2031,13 +2031,7 @@ export default async function Home() {
             <div className={styles.footerBottom}>
               <p className={styles.footerResponsible}>
                 <strong>
-                  <a
-                    href={ODDS_AFFILIATE_URL ?? undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Visit Baji
-                  </a>{"\u00A0"}18+ only. Please bet responsibly.
+                  Do not attempt to bet unless gambling is legal in your jurisdiction and you are of legal age. Gamble responsibly.
                 </strong>
               </p>
               <p className={styles.footerCopyright}>
@@ -2045,23 +2039,6 @@ export default async function Home() {
               </p>
             </div>
               </div>
-              <a
-                className={styles.footerQrLink}
-                href={ODDS_AFFILIATE_URL ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Visit Baji using Hamza's affiliate link"
-                title="Visit Baji"
-              >
-                <Image
-                  className={styles.footerQrImage}
-                  src="/hamza-affiliate-qr.svg"
-                  alt="Baji affiliate QR code for Hamza"
-                  width={132}
-                  height={132}
-                  unoptimized
-                />
-              </a>
             </div>
 
           </footer>
