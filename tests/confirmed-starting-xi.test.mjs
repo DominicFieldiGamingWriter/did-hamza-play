@@ -63,7 +63,7 @@ const fixture = {
   home_team_id: 12,
   away_team_id: 8,
   home: { id: 12, name: "Bangladesh" },
-  away: { id: 8, name: "England" }
+  away: { id: 8, name: "England" },
   date: "2026-12-18T20:00:00Z"
 };
 
