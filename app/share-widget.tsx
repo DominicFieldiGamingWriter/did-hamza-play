@@ -60,13 +60,10 @@ export default function ShareWidget({
     ? `${homeScore}–${awayScore}`
     : "score pending";
 
-  const facebookText =
-    `Did Hamza play? ${playedText}. ${playerName} ${status} in ${homeTeam} vs ${awayTeam} (${score}). See his appearance, minutes played, goals and assists on DidHamzaPlay: ${siteUrl}`;
-
   const xText =
     `Did Hamza play? ${playedText}. ${playerName} ${status} in ${homeTeam} vs ${awayTeam} (${score}). ${siteUrl}`;
 
-  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(siteUrl)}&quote=${encodeURIComponent(facebookText)}`;
+  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(siteUrl)}`;
   const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(xText)}`;
 
   return (

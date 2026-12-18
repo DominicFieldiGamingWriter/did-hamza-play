@@ -88,20 +88,7 @@ function OddsButton({ label, price }: { label: string; price: string }) {
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-  title: "Did Hamza Choudhury Play?",
-  description: "Did Hamza Choudhury play in his last match for club or country? Find out whether Hamza started, was on the bench, scored or assisted in his latest game.",
-  openGraph: {
-    title: "Did Hamza Choudhury Play?",
-    description: "Did Hamza Choudhury play in his last match for club or country? Find out whether Hamza started, was on the bench, scored or assisted in his latest game."
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Did Hamza Choudhury Play?",
-    description: "Did Hamza Choudhury play in his last match for club or country? Find out whether Hamza started, was on the bench, scored or assisted in his latest game."
-  }
-};
+
 import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "../lib/supabase";
 import { getEventOdds } from "../lib/bsd";
@@ -1132,6 +1119,91 @@ function appearanceSummary(
   }
 
   return "Played.";
+}
+
+
+export async function generateMetadata(): Promise<Metadata> {
+  let data: any = null;
+  try {
+    data = await getCachedPlayerPage();
+  } catch (error) {
+    console.error("Hamza social metadata lookup failed:", error);
+  }
+
+  const fixture = data?.last_fixture ?? null;
+  const latestStatus =
+    fixture?.player_status ??
+    data?.player_status?.latest_match ??
+    null;
+  const appearance = getAppearance(fixture, latestStatus);
+  const played = latestStatus?.played === true;
+  const home = fixture ? teamName(fixture, "home") : "";
+  const away = fixture ? teamName(fixture, "away") : "";
+  const homeScore = fixture ? scoreValue(fixture, "home") : null;
+  const awayScore = fixture ? scoreValue(fixture, "away") : null;
+  const hasScore =
+    homeScore !== null &&
+    homeScore !== undefined &&
+    awayScore !== null &&
+    awayScore !== undefined &&
+    String(homeScore).trim() !== "" &&
+    String(awayScore).trim() !== "";
+  const score = hasScore ? `${homeScore}–${awayScore}` : "";
+  const hasMatch = Boolean(fixture && home && away && home !== "Unknown" && away !== "Unknown");
+  const summary = String(appearance?.summary ?? latestStatus?.summary ?? "");
+  const notInSquad = /not in the squad/i.test(summary);
+  const started = appearance?.started === true;
+  const subbedOn = appearance?.subbed_on_minute;
+  const subbedOff = appearance?.subbed_off_minute;
+  const minutes = appearance?.minutes ?? subbedOff;
+
+  const status = notInSquad
+    ? "was not in the squad"
+    : !played
+      ? "was an unused substitute"
+      : subbedOn !== null && subbedOn !== undefined
+        ? "came on as a substitute"
+        : started && subbedOff !== null && subbedOff !== undefined
+          ? `started and was substituted off after ${minutes ?? "several"} minutes`
+          : started
+            ? "started"
+            : "played";
+
+  const match = hasMatch
+    ? `${home} vs ${away}${score ? ` (${score})` : ""}`
+    : "";
+  const title = fixture
+    ? `Did Hamza Choudhury play? ${played ? "Yes" : "No"}${match ? ` – ${match}` : ""}`
+    : "Did Hamza Choudhury Play?";
+  const description = fixture
+    ? `Hamza Choudhury ${status}${match ? ` in ${match}` : ""}. See his appearance, minutes played, goals and assists on DidHamzaPlay.`
+    : "Did Hamza Choudhury play in his last match for club or country? Find out whether Hamza started, was on the bench, scored or assisted in his latest game.";
+  const image = played ? "/hamza-happy.png" : "/hamza-serious.png";
+  const siteUrl =
+    process.env.SITE_URL ??
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    "https://www.didhamzaplay.com";
+
+  return {
+    alternates: { canonical: "/" },
+    title,
+    description,
+    openGraph: {
+      type: "website",
+      siteName: "Did Hamza Play",
+      url: new URL("/", siteUrl).toString(),
+      title,
+      description,
+      locale: "en_GB",
+      images: [{ url: image, alt: "Hamza Choudhury" }]
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [image]
+    }
+  };
 }
 
 

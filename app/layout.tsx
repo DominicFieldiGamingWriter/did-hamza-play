@@ -5,7 +5,7 @@ import Script from "next/script";
 const siteUrl =
   process.env.SITE_URL ??
   process.env.NEXT_PUBLIC_SITE_URL ??
-  "https://did-hamza-play.vercel.app";
+  "https://www.didhamzaplay.com";
 
 const personJsonLd = {
   "@context": "https://schema.org",
