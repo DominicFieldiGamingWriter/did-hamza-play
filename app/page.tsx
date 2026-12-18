@@ -1122,6 +1122,31 @@ function appearanceSummary(
 }
 
 
+function buildHamzaFacebookShareUrl(
+  siteUrl: string,
+  fixture: any,
+  status: any
+): string {
+  const appearance = getAppearance(fixture, status);
+  const versionParts = [
+    fixture?.id ?? fixture?.event_id ?? "latest",
+    scoreValue(fixture, "home") ?? "na",
+    scoreValue(fixture, "away") ?? "na",
+    status?.played === true ? "played" : status?.played === false ? "did-not-play" : "unknown",
+    appearance?.started === true ? "started" : "not-started",
+    appearance?.minutes ?? "na",
+    appearance?.subbed_on_minute ?? "na",
+    appearance?.subbed_off_minute ?? "na"
+  ];
+  const version = versionParts
+    .map((part) => String(part).trim().replace(/[^a-zA-Z0-9-]/g, ""))
+    .join("-");
+
+  const shareUrl = new URL("/", siteUrl);
+  shareUrl.searchParams.set("share", version);
+  return shareUrl.toString();
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   let data: any = null;
   try {
@@ -1191,7 +1216,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       siteName: "Did Hamza Play",
-      url: new URL("/", siteUrl).toString(),
+      url: buildHamzaFacebookShareUrl(siteUrl, fixture, latestStatus),
       title,
       description,
       locale: "en_GB",
@@ -1377,6 +1402,14 @@ export default async function Home() {
   const latestPlayed =
     latestStatus?.played ===
     true;
+
+  const facebookShareUrl = buildHamzaFacebookShareUrl(
+    process.env.SITE_URL ??
+      process.env.NEXT_PUBLIC_SITE_URL ??
+      "https://www.didhamzaplay.com",
+    lastFixture,
+    latestStatus
+  );
 
   const appearance =
     getAppearance(
@@ -1806,6 +1839,7 @@ export default async function Home() {
                 subbedOffMinute: appearance?.subbed_off_minute ?? null
               }}
               siteUrl={process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.didhamzaplay.com"}
+              facebookShareUrl={facebookShareUrl}
             />
           )}
 

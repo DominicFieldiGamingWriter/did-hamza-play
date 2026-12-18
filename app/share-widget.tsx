@@ -18,6 +18,7 @@ type Props = {
   awayScore: string;
   appearance: Appearance;
   siteUrl: string;
+  facebookShareUrl: string;
 };
 
 function appearancePhrase(appearance: Appearance) {
@@ -51,7 +52,8 @@ export default function ShareWidget({
   homeScore,
   awayScore,
   appearance,
-  siteUrl
+  siteUrl,
+  facebookShareUrl
 }: Props) {
   const playerName = "Hamza Choudhury";
   const status = appearancePhrase(appearance);
@@ -63,7 +65,7 @@ export default function ShareWidget({
   const xText =
     `Did Hamza play? ${playedText}. ${playerName} ${status} in ${homeTeam} vs ${awayTeam} (${score}). ${siteUrl}`;
 
-  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(siteUrl)}`;
+  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(facebookShareUrl)}`;
   const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(xText)}`;
 
   return (
