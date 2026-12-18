@@ -385,7 +385,9 @@ export default function SelectionStatusCard({
         <span className={styles.countBadge}>AWAITING LINE-UP</span>
       </div>
       <p className={styles.sectionIntro}>
-        {status.reason ?? "The provider has not confirmed the starting XI yet. This page will update automatically."}
+        {["confirmed_start", "confirmed_bench", "confirmed_not_in_squad"].includes(statusType) && !confirmedXI
+          ? "Lineup data is incomplete or stale. Waiting for the official team sheet."
+          : status.reason ?? "The provider has not confirmed the starting XI yet. This page will update automatically."}
       </p>
     </div>
   );
