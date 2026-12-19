@@ -3,7 +3,7 @@ import SelectionStatusCard from "./selection-status-card";
 import ShareWidget from "./share-widget";
 import styles from "./mockup/mockup.module.css";
 import { groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
-import { getLeagueById } from "../lib/bsd";
+import { getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import type { Metadata } from "next";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=hamza-bet-button&s2=didhamzaplay&id=3tra"; // Add Hamza's own affiliate URL here when available.
@@ -1417,6 +1417,14 @@ export default async function Home() {
       latestStatus
     );
 
+  const hamzaMatchRating =
+    latestPlayed && Number(appearance?.minutes) >= 10
+      ? await getEventPlayerRating(
+          Number(lastFixture?.id ?? lastFixture?.event_id),
+          Number(data.player_id)
+        )
+      : null;
+
   const events =
     getMatchEvents(
       lastFixture
@@ -1818,6 +1826,10 @@ export default async function Home() {
                   <div>
                     <span>ASSISTED</span>
                     <strong>{hamzaAssisted ? "Yes" : "No"}</strong>
+                  </div>
+                  <div>
+                    <span>RATING</span>
+                    <strong>{hamzaMatchRating !== null ? `${hamzaMatchRating.toFixed(1)}/10` : "—"}</strong>
                   </div>
                 </div>
               </div>
