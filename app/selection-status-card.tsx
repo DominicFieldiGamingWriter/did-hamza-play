@@ -37,8 +37,8 @@ const FALLBACK_STATUS: SelectionStatus = {
   type: "likely_available",
   phase: "availability",
   tone: "positive",
-  label: "Likely available",
-  pillLabel: "Likely available",
+  label: "Hamza is likely available",
+  pillLabel: "Hamza is likely available",
   reason: "Hamza is not currently listed as injured, doubtful or suspended."
 };
 

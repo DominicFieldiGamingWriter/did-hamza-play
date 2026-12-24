@@ -1434,7 +1434,7 @@ function getAvailabilityStatus(
     tone:
       "positive",
     label:
-      "Likely available",
+      "Hamza is likely available",
     reason:
       "No current injury, doubt or suspension is listed."
   };
