@@ -268,7 +268,7 @@ export async function POST(request: Request) {
   const pageId = process.env.ALEX_FACEBOOK_PAGE_ID?.trim() ?? "";
   const pageAccessToken = process.env.ALEX_FACEBOOK_PAGE_ACCESS_TOKEN?.trim() ?? "";
   if (!pageId || !/^\d+$/.test(pageId) || !pageAccessToken) {
-    return Response.json({ ok: false, disabled: true, error: "Alex's Facebook Page credentials are not configured." }, { status: 503 });
+    return Response.json({ ok: true, disabled: true, reason: "alex_page_credentials_not_configured" });
   }
 
   let body: { matches?: AlexFacebookMatch[] };
@@ -286,7 +286,7 @@ export async function POST(request: Request) {
   const now = new Date().toISOString();
   const { data: config, error: configError } = await supabase
     .from("alex_facebook_publisher_config")
-    .select("baseline_at")
+    .select("baseline_at,baseline_keys")
     .eq("player_key", "alex")
     .maybeSingle();
 
@@ -297,9 +297,15 @@ export async function POST(request: Request) {
 
   let baselineAt = typeof config?.baseline_at === "string" ? config.baseline_at : "";
   if (!baselineAt) {
+    const baselineKeys = body.matches
+      .filter(match => match?.category === "singles" && match?.state === "completed" && typeof match?.eala_won === "boolean")
+      .map(match => String(match.canonical_key ?? "").trim())
+      .filter(Boolean);
+
     const { error: baselineError } = await supabase.from("alex_facebook_publisher_config").insert({
       player_key: "alex",
-      baseline_at: now
+      baseline_at: now,
+      baseline_keys: baselineKeys
     });
     if (baselineError && baselineError.code !== "23505") {
       console.error("ALEX_FACEBOOK_BASELINE_CREATE_FAILED", shortError(baselineError.message));
@@ -308,7 +314,7 @@ export async function POST(request: Request) {
 
     const { data: baseline, error: baselineReadError } = await supabase
       .from("alex_facebook_publisher_config")
-      .select("baseline_at")
+      .select("baseline_at,baseline_keys")
       .eq("player_key", "alex")
       .maybeSingle();
 
@@ -318,10 +324,18 @@ export async function POST(request: Request) {
 
     baselineAt = baseline.baseline_at;
     console.info("ALEX_FACEBOOK_BASELINE_INITIALISED", { baselineAt });
-    return Response.json({ ok: true, baselineInitialised: true, published: 0, updated: 0 });
+    return Response.json({
+      ok: true,
+      baselineInitialised: true,
+      baselineMatches: Array.isArray(baseline.baseline_keys) ? baseline.baseline_keys.length : 0,
+      published: 0,
+      updated: 0
+    });
   }
 
-  const baselineMs = Date.parse(baselineAt);
+  const baselineKeys = Array.isArray(config?.baseline_keys)
+    ? config.baseline_keys.filter((key: unknown): key is string => typeof key === "string")
+    : [];
   const tokenFingerprint = hash(pageAccessToken);
   const counts = { published: 0, updated: 0, alreadyPublished: 0, skipped: 0, failed: 0, needsReview: 0 };
 
@@ -335,8 +349,8 @@ export async function POST(request: Request) {
       continue;
     }
 
-    const playedAt = Date.parse(match.played_at ?? match.scheduled_at ?? "");
-    if (!Number.isFinite(playedAt) || playedAt < baselineMs) {
+    const canonicalKey = typeof match.canonical_key === "string" ? match.canonical_key.trim() : "";
+    if (!canonicalKey || baselineKeys.includes(canonicalKey)) {
       counts.skipped++;
       continue;
     }

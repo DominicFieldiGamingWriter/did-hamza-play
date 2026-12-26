@@ -30,3 +30,6 @@ create table if not exists public.alex_facebook_publisher_config (
 alter table public.alex_facebook_publisher_config enable row level security;
 revoke all on public.alex_facebook_publisher_config from anon, authenticated;
 grant all on public.alex_facebook_publisher_config to service_role;
+
+alter table public.alex_facebook_publisher_config
+  add column if not exists baseline_keys text[] not null default '{}'::text[];
