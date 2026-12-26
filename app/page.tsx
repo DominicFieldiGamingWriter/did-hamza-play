@@ -1708,7 +1708,13 @@ export default async function Home() {
                     <b>RED</b>
                   </div>
                 ))}
-
+                {liveEvents.goals.length === 0 && liveEvents.redCards.length === 0 && (
+                  <div className={styles.eventRow}>
+                    <span>—</span>
+                    <strong>No goals or red cards recorded yet.</strong>
+                    <b> </b>
+                  </div>
+                )}
               </div>
               <a
                 className={styles.hamzaAffiliateLink}
