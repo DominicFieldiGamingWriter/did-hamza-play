@@ -141,6 +141,31 @@ async function graphRequest(
     return { ok: false, error: shortError(error), ambiguous: true };
   }
 }
+async function deleteFacebookPost(
+  postId: string,
+  accessToken: string
+): Promise<{ ok: boolean; error?: string; ambiguous?: boolean }> {
+  try {
+    const params = new URLSearchParams({ access_token: accessToken });
+    const response = await fetch(`https://graph.facebook.com/v27.0/${encodeURIComponent(postId)}?${params.toString()}`, {
+      method: "DELETE",
+      signal: AbortSignal.timeout(20_000)
+    });
+    let body: any = {};
+    try { body = await response.json(); } catch { body = {}; }
+    if (!response.ok || body?.error || body?.success === false) {
+      return {
+        ok: false,
+        error: shortError(body?.error?.error_user_msg ?? body?.error?.message ?? `Facebook post deletion returned HTTP ${response.status}.`),
+        ambiguous: response.status >= 500 || response.status === 429 || response.status === 408
+      };
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: shortError(error), ambiguous: true };
+  }
+}
+
 async function updateLedger(
   supabase: ReturnType<typeof getSupabaseAdmin>,
   canonicalKey: string,
@@ -178,6 +203,7 @@ async function publishOrUpdateMatch(
   let postId: string | null = null;
   let reusablePhotoId: string | null = null;
   let isUpdate = false;
+  let replaceExistingPost = false;
   let shouldCreate = false;
 
   if (!existing) {
@@ -208,9 +234,13 @@ async function publishOrUpdateMatch(
     }
 
     if (postId) {
-      // Keep the same Page post. Reuse its attached photo for text-only
-      // corrections; upload a new attachment only when the result image changes.
-      reusablePhotoId = row.image_url === post.imageUrl ? row.facebook_photo_id : null;
+      // Keep the same Page post when only its caption changes. Facebook does
+      // not support replacing an existing feed attachment reliably, so a
+      // result correction that changes happy/sad artwork creates a replacement
+      // photo post first and removes the old post only after the new one exists.
+      const sameAttachedImage = row.image_url === post.imageUrl && Boolean(row.facebook_photo_id);
+      reusablePhotoId = sameAttachedImage ? row.facebook_photo_id : null;
+      replaceExistingPost = !sameAttachedImage;
       const { data: claim, error: claimError } = await supabase
         .from("alex_facebook_posts")
         .update({
@@ -233,7 +263,7 @@ async function publishOrUpdateMatch(
         return "needs_review";
       }
       if (!claim) return "skipped";
-      isUpdate = true;
+      isUpdate = sameAttachedImage;
     } else {
       // A pending/ambiguous creation without a Facebook post ID must never be
       // blindly retried: Facebook may have accepted the earlier request.
@@ -292,6 +322,28 @@ async function publishOrUpdateMatch(
     }
     console.error("ALEX_FACEBOOK_GRAPH_REQUEST_FAILED", { canonicalKey, status, error: result.error });
     return status;
+  }
+
+  if (replaceExistingPost && postId) {
+    const deletion = await deleteFacebookPost(postId, pageAccessToken);
+    if (!deletion.ok) {
+      const { error: replacementLedgerError } = await updateLedger(supabase, canonicalKey, {
+        status: "needs_review",
+        page_id: pageId,
+        message: post.message,
+        message_hash: messageHash,
+        facebook_post_id: result.postId,
+        facebook_photo_id: result.photoId,
+        image_url: post.imageUrl,
+        error_message: `Replacement photo post was published, but the previous post could not be removed: ${deletion.error ?? "Unknown deletion error"}`,
+        token_fingerprint: tokenFingerprint
+      });
+      if (replacementLedgerError) {
+        console.error("ALEX_FACEBOOK_REPLACEMENT_LEDGER_UPDATE_FAILED", { canonicalKey, postId: result.postId, error: shortError(replacementLedgerError.message) });
+      }
+      console.error("ALEX_FACEBOOK_OLD_POST_DELETE_FAILED", { canonicalKey, oldPostId: postId, newPostId: result.postId, error: deletion.error });
+      return "needs_review";
+    }
   }
 
   const now = new Date().toISOString();
