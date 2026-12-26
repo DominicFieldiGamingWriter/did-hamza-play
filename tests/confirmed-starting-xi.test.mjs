@@ -138,9 +138,24 @@ test("rejects a confirmed flag when BSD marks the response as beta/predicted", (
   );
 });
 
-test("rejects a lineup response last updated more than two hours before kickoff", () => {
+test("accepts a complete provider-confirmed XI updated just over two hours before kickoff", () => {
+  const result = extractConfirmedStartingXI(
+    makeLineup({ updatedAt: "2026-12-18T17:59:00Z" }),
+    fixture,
+    6135,
+    "Hamza Choudhury"
+  );
+  assert.ok(result);
+});
+
+test("rejects a confirmed lineup response older than six hours before kickoff", () => {
   assert.equal(
-    extractConfirmedStartingXI(makeLineup({ updatedAt: "2026-12-18T17:59:00Z" }), fixture, 6135, "Hamza Choudhury"),
+    extractConfirmedStartingXI(
+      makeLineup({ updatedAt: "2026-12-18T13:59:00Z" }),
+      fixture,
+      6135,
+      "Hamza Choudhury"
+    ),
     null
   );
 });
