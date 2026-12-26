@@ -94,9 +94,11 @@ async function graphRequest(
 
   const form = new URLSearchParams({
     message,
-    "attached_media[0]": JSON.stringify({ media_fbid: photoId }),
     access_token: accessToken
   });
+  if (!existingPostId) {
+    form.set("attached_media[0]", JSON.stringify({ media_fbid: photoId }));
+  }
   const path = existingPostId
     ? encodeURIComponent(existingPostId)
     : `${encodeURIComponent(pageId)}/feed`;
