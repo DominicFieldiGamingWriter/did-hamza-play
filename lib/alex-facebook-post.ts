@@ -31,9 +31,12 @@ export type AlexFacebookPostKind =
 export type AlexFacebookPost = {
   kind: AlexFacebookPostKind;
   message: string;
+  imageUrl: string;
 };
 
 const WEBSITE_URL = "https://didalexwin.com";
+const HAPPY_IMAGE_URL = `${WEBSITE_URL}/happy-alex.png`;
+const SAD_IMAGE_URL = `${WEBSITE_URL}/sad-alex.png`;
 
 function clean(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -107,8 +110,12 @@ function finalScore(match: AlexFacebookMatch): string {
   return orientedScore(match.score, match.eala_won === true);
 }
 
-function withWebsite(message: string): AlexFacebookPost {
-  return { kind: "win_straight_sets", message: `${message}\n\n${WEBSITE_URL}` };
+function createPost(kind: AlexFacebookPostKind, message: string, won: boolean): AlexFacebookPost {
+  return {
+    kind,
+    message: `${message}\n\n${WEBSITE_URL}`,
+    imageUrl: won ? HAPPY_IMAGE_URL : SAD_IMAGE_URL
+  };
 }
 
 export function buildAlexFacebookPost(match: AlexFacebookMatch): AlexFacebookPost | null {
@@ -133,14 +140,14 @@ export function buildAlexFacebookPost(match: AlexFacebookMatch): AlexFacebookPos
     const message = won
       ? `Alex Eala advances at ${tournament}!\n\nAlex has been awarded the win after ${opponent} retired during their match ${location}.\n\nScore at retirement: ${score}`
       : `Alex Eala retires from her match at ${tournament}.\n\nAlex's match against ${opponent} ended in retirement, with ${opponent} awarded the win.\n\nScore at retirement: ${score}`;
-    return { kind: won ? "opponent_retired" : "alex_retired", message: `${message}\n\n${WEBSITE_URL}` };
+    return createPost(won ? "opponent_retired" : "alex_retired", message, won);
   }
 
   if (isWalkover(match)) {
     const message = won
       ? `Alex Eala advances by walkover!\n\nAlex has advanced to the ${round} at ${tournament} after ${opponent} did not play their scheduled match.`
       : `Alex Eala's match at ${tournament} will not take place.\n\n${opponent} has been awarded a walkover and advances to the ${round}.`;
-    return { kind: won ? "win_walkover" : "loss_walkover", message: `${message}\n\n${WEBSITE_URL}` };
+    return createPost(won ? "win_walkover" : "loss_walkover", message, won);
   }
 
   if (isDefaultOrDisqualification(match)) {
@@ -149,7 +156,7 @@ export function buildAlexFacebookPost(match: AlexFacebookMatch): AlexFacebookPos
     const message = won
       ? `Alex Eala awarded the win at ${tournament}!\n\nAlex has been awarded the victory after ${opponent} was ${resultLabel} in their match ${location}.\n\nOfficial result: ${officialResult}`
       : `Alex Eala defaulted at ${tournament}.\n\nAlex's match against ${opponent} ended in a default, with ${opponent} awarded the victory.\n\nOfficial result: ${officialResult}`;
-    return { kind: won ? "win_default" : "loss_default", message: `${message}\n\n${WEBSITE_URL}` };
+    return createPost(won ? "win_default" : "loss_default", message, won);
   }
 
   if (!score) return null;
@@ -162,7 +169,7 @@ export function buildAlexFacebookPost(match: AlexFacebookMatch): AlexFacebookPos
 
   if (round === "final" && won) {
     const message = `ALEX EALA IS CHAMPION!\n\nAlex has won ${tournament}, defeating ${opponent} ${matchScore} in the final.${scoreLine}`;
-    return { kind: "tournament_champion", message: `${message}\n\n${WEBSITE_URL}` };
+    return createPost("tournament_champion", message, true);
   }
 
   const straightSets = sets.length === 2;
@@ -188,10 +195,7 @@ export function buildAlexFacebookPost(match: AlexFacebookMatch): AlexFacebookPos
     sentence = `Alex has lost to ${opponent} ${matchScore} ${location}.`;
   }
 
-  return {
-    kind,
-    message: `${headline}\n\n${sentence}${scoreLine}\n\n${WEBSITE_URL}`
-  };
+  return createPost(kind, `${headline}\n\n${sentence}${scoreLine}`, won);
 }
 
 export function isWalkoverResult(match: AlexFacebookMatch): boolean {

@@ -19,6 +19,10 @@ function post(overrides = {}) {
   assert.ok(result);
   assert.match(result.message, /https:\/\/didalexwin\.com/);
   assert.doesNotMatch(result.message, /#/);
+  const expectedImage = ({ ...base, ...overrides }).eala_won
+    ? "https://didalexwin.com/happy-alex.png"
+    : "https://didalexwin.com/sad-alex.png";
+  assert.equal(result.imageUrl, expectedImage);
   return result;
 }
 
