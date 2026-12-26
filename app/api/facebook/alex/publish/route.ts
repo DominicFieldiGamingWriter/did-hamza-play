@@ -327,6 +327,30 @@ async function publishOrUpdateMatch(
   }
 
   if (replaceExistingPost && postId) {
+    // Record the replacement ID before removing the previous post. If a later
+    // database update fails, the next refresh can still find and edit the new
+    // post instead of creating a duplicate.
+    const { error: replacementClaimError } = await updateLedger(supabase, canonicalKey, {
+      status: "pending",
+      page_id: pageId,
+      message: post.message,
+      message_hash: messageHash,
+      facebook_post_id: result.postId,
+      facebook_photo_id: result.photoId,
+      image_url: post.imageUrl,
+      error_message: "Replacement photo post created; previous post removal is in progress.",
+      token_fingerprint: tokenFingerprint
+    });
+    if (replacementClaimError) {
+      console.error("ALEX_FACEBOOK_REPLACEMENT_CLAIM_FAILED", {
+        canonicalKey,
+        newPostId: result.postId,
+        oldPostId: postId,
+        error: shortError(replacementClaimError.message)
+      });
+      return "needs_review";
+    }
+
     const deletion = await deleteFacebookPost(postId, pageAccessToken);
     if (!deletion.ok) {
       const { error: replacementLedgerError } = await updateLedger(supabase, canonicalKey, {
