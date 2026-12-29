@@ -213,7 +213,7 @@ function buildPlayerFacebookPost(
     oddsOutcomeLine(fixture, oddsRows, playerName)
   ].filter((part): part is string => typeof part === "string" && part.length > 0);
 
-  return { message: messageParts.join("\\n\\n"), link: siteUrl };
+  return { message: messageParts.join("\n\n"), link: siteUrl };
 }
 
 export function buildHamzaFacebookPost(

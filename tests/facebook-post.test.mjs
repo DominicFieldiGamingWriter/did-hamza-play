@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildHamzaFacebookPost, buildTroyFacebookPost, getPreMatchFavourite, isNewConfirmedFixture, shouldRetryFailedFacebookPost } from "../lib/facebook-post";
+import { buildHamzaFacebookPost, buildTroyFacebookPost, getPreMatchFavourite, isNewConfirmedFixture, shouldRetryFailedFacebookPost } from "../lib/facebook-post.ts";
 
 const previous = {
   id: 214197,
