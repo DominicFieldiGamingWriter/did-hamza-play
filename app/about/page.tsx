@@ -39,7 +39,7 @@ export default function AboutPage() {
           Did Hamza Play is an independent tracker for people asking whether Hamza Choudhury
           featured in the latest match, how long he played, and what he contributed.
         </p>
-        <Image src="/hamza-bio.jpg" alt="Hamza Choudhury" width={170} height={170} />
+        <Image className={styles.bioImage} src="/hamza-bio.jpg" alt="Hamza Choudhury" width={170} height={170} />
         <h2>Hamza Choudhury</h2>
         <p>
           Hamza Dewan Choudhury is a professional footballer. Born in England on 1 October 1997 to a

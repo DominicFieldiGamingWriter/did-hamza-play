@@ -22,7 +22,6 @@ export default function SeoShell({
         </header>
         {children}
         <footer className={styles.footer}>
-          <SiteNav />
           <p>Hamza Choudhury appearances, minutes and match stats for club and Bangladesh.</p>
           <p>Copyright © {new Date().getFullYear()} Did Hamza Play.</p>
         </footer>
