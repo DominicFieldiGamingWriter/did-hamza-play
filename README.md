@@ -51,12 +51,14 @@ SUPABASE_SERVICE_ROLE_KEY=
 CRON_SECRET=
 PLAYER_NAME=Hamza Choudhury
 PLAYER_ID=
+PROPLINE_API_KEY=
 ```
 
 - `BSD_API_KEY` authenticates requests to the BSD API.
 - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` connect the server to Supabase. The service-role key is secret and must only be used server-side.
 - `CRON_SECRET` protects the refresh and worker endpoints. The server also accepts `SUPABASE_CRON_SECRET` when configured.
 - `PLAYER_NAME` identifies the tracked player. Set `PLAYER_ID` if name search is ambiguous.
+- `PROPLINE_API_KEY` authenticates PropLine player-prop requests. Aggregated Hamza and Troy player odds are stored in `player_page.player_status.player_odds` and `troy_player_page.player_status.player_odds`. If the key is unset, refresh continues and keeps any valid stored player odds for the same fixture.
 
 The browser-side lineup subscription also needs:
 
