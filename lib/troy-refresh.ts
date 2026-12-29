@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from "./supabase";
 import {
+  getEvent,
   getFixtureIncidents,
   getFixturePlayerStats,
   getLineups,
@@ -8,6 +9,7 @@ import {
   getTeamFixtures
 } from "./bsd";
 import { extractConfirmedStartingXI, hasVerifiedConfirmedTeamSheet } from "./confirmed-starting-xi";
+import { isCancelledFixture, isFinalFixture, isLiveFixture } from "./fixture-lifecycle";
 import { withBsdUsageContext, trackBsdRefreshRun } from "./bsd-usage";
 
 const TROY_PLAYER_ID = 5487;
@@ -503,5 +505,134 @@ export async function runTroyLineupWorker() {
     if (pageWriteError) throw pageWriteError;
 
     return { ok: true, event_id: eventId, status: status.status, lineup_checked_at: now };
+  });
+}
+
+
+export async function runTroyLivePoll() {
+  return withBsdUsageContext({ job_type: "troy_live_poll", site: "troy" }, async () => {
+    const supabase = getSupabaseAdmin();
+    const { data: page, error } = await supabase
+      .from("troy_player_page")
+      .select("live_fixture,next_fixtures,player_status")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw error;
+
+    const now = Date.now();
+    const existingLive = page?.live_fixture && fixtureId(page.live_fixture) > 0
+      ? page.live_fixture
+      : null;
+    const candidates = (Array.isArray(page?.next_fixtures) ? page.next_fixtures : [])
+      .filter((fixture: any) => {
+        const kickoff = fixtureTime(fixture);
+        return fixtureId(fixture) > 0 && kickoff > 0 &&
+          kickoff >= now - 105 * 60_000 && kickoff <= now + 65 * 60_000;
+      })
+      .sort((a: any, b: any) => fixtureTime(a) - fixtureTime(b));
+    const candidate = existingLive ?? candidates[0] ?? null;
+    if (!candidate) {
+      return { ok: true, skipped: true, reason: "no_live_or_near_kickoff_fixture" };
+    }
+
+    const eventId = fixtureId(candidate);
+    const event = await getEvent(eventId);
+    if (!event) {
+      return { ok: true, skipped: true, reason: "provider_event_unavailable", event_id: eventId };
+    }
+
+    const merged = {
+      ...candidate,
+      ...event,
+      id: fixtureId(event) || eventId,
+      tracked_team_type: event?.tracked_team_type ?? candidate?.tracked_team_type ?? "club",
+      tracked_team_name: event?.tracked_team_name ?? candidate?.tracked_team_name ?? "Real Betis",
+      tracked_team_id: Number(event?.tracked_team_id ?? candidate?.tracked_team_id ?? TROY_CLUB_ID)
+    };
+
+    const final = isFinalFixture(merged, eventId);
+    const cancelled = isCancelledFixture(merged);
+    const live = isLiveFixture(merged);
+    if (!final && !cancelled && !live) {
+      return {
+        ok: true,
+        skipped: true,
+        reason: "provider_event_not_live",
+        event_id: eventId,
+        provider_status: merged.status ?? merged.time?.status ?? null
+      };
+    }
+
+    const appearance = await buildPlayerAppearance(merged);
+    const nowIso = new Date().toISOString();
+    const updatedFixture = {
+      ...merged,
+      lineup_data: appearance?.lineupData ?? merged.lineup_data ?? null,
+      incidents: appearance?.incidents?.length ? appearance.incidents : merged.incidents ?? [],
+      player_status: appearance
+        ? { ...appearance.status, current_status: appearance.currentStatus }
+        : merged.player_status ?? null
+    };
+
+    const oldStatus = page?.player_status && typeof page.player_status === "object"
+      ? page.player_status
+      : {};
+
+    if (final) {
+      const { error: updateError } = await supabase
+        .from("troy_player_page")
+        .update({
+          last_fixture: { ...updatedFixture, player_status: appearance?.status ?? updatedFixture.player_status },
+          live_fixture: null,
+          player_status: {
+            ...oldStatus,
+            latest_match: appearance?.status ?? oldStatus.latest_match ?? null,
+            live_match: null,
+            refreshed_at: nowIso
+          },
+          updated_at: nowIso
+        })
+        .eq("id", 1);
+      if (updateError) throw updateError;
+      return { ok: true, event_id: eventId, state: "finished", updated_at: nowIso };
+    }
+
+    if (cancelled) {
+      const remainingFixtures = (Array.isArray(page?.next_fixtures) ? page.next_fixtures : [])
+        .filter((fixture: any) => fixtureId(fixture) !== eventId);
+      const { error: updateError } = await supabase
+        .from("troy_player_page")
+        .update({
+          live_fixture: null,
+          next_fixtures: remainingFixtures,
+          player_status: { ...oldStatus, live_match: null, refreshed_at: nowIso },
+          updated_at: nowIso
+        })
+        .eq("id", 1);
+      if (updateError) throw updateError;
+      return { ok: true, event_id: eventId, state: "cancelled", updated_at: nowIso };
+    }
+
+    const { error: updateError } = await supabase
+      .from("troy_player_page")
+      .update({
+        live_fixture: updatedFixture,
+        player_status: {
+          ...oldStatus,
+          live_match: updatedFixture.player_status,
+          refreshed_at: nowIso
+        },
+        updated_at: nowIso
+      })
+      .eq("id", 1);
+    if (updateError) throw updateError;
+
+    return {
+      ok: true,
+      event_id: eventId,
+      state: "live",
+      current_status: appearance?.currentStatus ?? "unknown",
+      updated_at: nowIso
+    };
   });
 }
