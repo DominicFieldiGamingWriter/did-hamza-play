@@ -20,6 +20,7 @@ import { createPostMatchRefreshMonitor, getFixtureKickoff, getFixtureLifecycleSt
 import { isNewConfirmedFixture } from "./facebook-post";
 import { publishHamzaFacebookMatchResult } from "./facebook";
 import { extractConfirmedStartingXI } from "./confirmed-starting-xi";
+import { syncMatchArchiveFromRefresh } from "./match-archive";
 
 function responseArray(
   data: any
@@ -3584,6 +3585,22 @@ export async function refreshPlayerPage(
   if (error) {
     throw new Error(
       `Supabase error: ${error.message}`
+    );
+  }
+
+  try {
+    await syncMatchArchiveFromRefresh({
+      lastFixture: payload.last_fixture,
+      playerId,
+      playerName: actualPlayerName,
+      teamId: Number(team?.id) || 0,
+      teamName: String(team?.name ?? ""),
+      nationalTeam
+    });
+  } catch (archiveError) {
+    console.error(
+      "MATCH_ARCHIVE_SYNC_FAILED",
+      archiveError instanceof Error ? archiveError.message : "Unknown match archive error."
     );
   }
 

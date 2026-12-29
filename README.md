@@ -84,6 +84,8 @@ npm run dev
 
 Run the SQL schema and the applicable migrations in `supabase/` against your Supabase project.
 
+Indexable match pages read `public.player_match_archive`. Apply `supabase/migrations/20261229161000_create_player_match_archive.sql` before expecting `/matches/[slug]` history to fill in. After that table exists, the next successful `/api/refresh` stores the latest completed match and backfills a small batch of recent fixtures.
+
 ## Triggering a refresh
 
 The full player-page refresh endpoint is:

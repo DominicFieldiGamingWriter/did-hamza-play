@@ -1,9 +1,13 @@
 # Did Hamza Choudhury Play?
 
-> Did Hamza Choudhury Play? provides current information about Hamza Choudhury's football appearances for club and country.
+> Did Hamza Play? answers whether Hamza Choudhury played, how many minutes he got, and the available match stats for club and Bangladesh.
 
-The site answers whether Hamza Choudhury played in his latest match and provides relevant match information, including starting status, bench status, minutes played, goals, assists, upcoming fixtures, and match odds.
+The site publishes a live latest-match answer plus permanent pages for completed fixtures.
 
 ## Site
 
-- [Did Hamza Choudhury Play?](https://did-hamza-play.vercel.app/): Main site containing Hamza Choudhury's latest appearance information, upcoming fixtures and related match data.
+- [Did Hamza Choudhury Play?](https://www.didhamzaplay.com/): Latest appearance, minutes and upcoming fixtures.
+- [Matches](https://www.didhamzaplay.com/matches): Completed match pages.
+- [Season stats](https://www.didhamzaplay.com/stats): Appearances, minutes, goals and assists from tracked matches.
+- [FAQ](https://www.didhamzaplay.com/faq): Common questions about Hamza's appearances.
+- [About](https://www.didhamzaplay.com/about): Player and site background.
