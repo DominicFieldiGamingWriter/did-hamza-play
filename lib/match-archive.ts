@@ -9,13 +9,20 @@ import {
   getLineups
 } from "./bsd";
 import {
+  applyCompetitionToMatchRecord,
+  archiveRecordNeedsAppearanceRefresh,
+  archiveRecordNeedsRefresh,
   buildMatchRecord,
+  competitionLabel,
   currentSeasonStart,
   fixtureIdOf,
   kickoffOf,
-  MATCH_ARCHIVE_VERSION,
+  matchRecordKey,
   parseStoredMatchRecord,
   isClubFriendlyMatch,
+  mergeLatestFixtureRecord,
+  preferStoredMatchCompetition,
+  replaceMatchRecord,
   uniqueMatches,
   type MatchRecord
 } from "./match-record";
@@ -146,7 +153,7 @@ async function writePlayerStatusArchive(records: MatchRecord[]): Promise<boolean
 
 async function upsertMatchRecord(record: MatchRecord, existing: MatchRecord[]): Promise<boolean> {
   if (!hasSupabaseConfig()) return false;
-  const merged = uniqueMatches([record, ...existing]);
+  const merged = replaceMatchRecord(existing, record);
 
   if (await tableAvailable()) {
     const { error } = await getSupabaseAdmin()
@@ -188,16 +195,19 @@ async function competitionNameForFixture(fixture: any): Promise<string> {
   return typeof league?.name === "string" ? league.name.trim() : "";
 }
 
+async function fixtureWithResolvedCompetition(fixture: any, extra: Record<string, unknown> = {}): Promise<any> {
+  const tagged = { ...fixture, ...extra };
+  const competition = competitionLabel(tagged) || (await competitionNameForFixture(tagged));
+  return {
+    ...tagged,
+    competition
+  };
+}
+
 async function recordFromLastFixture(page: PageSnapshot | null): Promise<MatchRecord | null> {
   if (!page?.last_fixture) return null;
   const playerId = Number(page.player_id) || 6135;
-  const fixture = {
-    ...page.last_fixture,
-    competition:
-      page.last_fixture?.competition ??
-      page.last_fixture?.league_name ??
-      (await competitionNameForFixture(page.last_fixture))
-  };
+  const fixture = await fixtureWithResolvedCompetition(page.last_fixture);
   return buildMatchRecord({
     fixture,
     playerId,
@@ -242,7 +252,11 @@ const getCachedPublishedMatches = unstable_cache(
     const page = await readPlayerPage();
     const archived = await readStoredMatches();
     const latest = await recordFromLastFixture(page);
-    const published = uniqueMatches(latest && !isClubFriendlyMatch(latest) ? [latest, ...archived] : archived);
+    const published = uniqueMatches(
+      latest && !isClubFriendlyMatch(latest)
+        ? [latest, ...archived.map((match) => preferStoredMatchCompetition(match, latest))]
+        : archived
+    );
     return published.filter((match) => !isClubFriendlyMatch(match));
   },
   ["hamza-published-matches"],
@@ -356,8 +370,7 @@ async function listSeasonCandidates(options: {
       const kickoff = kickoffOf(fixture);
       if (!id || !kickoff) continue;
       if (Date.parse(kickoff) < seasonStart) continue;
-      const competition = teamType === "club" ? await competitionNameForFixture(fixture) : "";
-      const classified = { ...fixture, competition: competition || fixture?.competition, tracked_team_type: teamType };
+      const classified = await fixtureWithResolvedCompetition(fixture, { tracked_team_type: teamType });
       if (teamType === "club" && isClubFriendlyMatch(classified)) continue;
       const key = `${id}:${kickoff}`;
       if (seen.has(key)) continue;
@@ -374,7 +387,9 @@ export async function getMatchArchiveStatus() {
   const page = await readPlayerPage();
   const stored = await readStoredMatches();
   const latest = await recordFromLastFixture(page);
-  const published = uniqueMatches(latest ? [latest, ...stored] : stored);
+  const published = uniqueMatches(
+    latest ? [latest, ...stored.map((match) => preferStoredMatchCompetition(match, latest))] : stored
+  );
   return {
     storage: (await tableAvailable()) ? "table" as const : "player_status" as const,
     stored: stored.length,
@@ -403,19 +418,21 @@ export async function backfillSeasonMatchArchive(options: {
   let stored = await readStoredMatches();
   const latest = await recordFromLastFixture(page);
   if (latest) {
-    await upsertMatchRecord(latest, stored);
-    stored = uniqueMatches([latest, ...stored]);
+    const mergedLatest = mergeLatestFixtureRecord(
+      stored.find((match) => matchRecordKey(match) === matchRecordKey(latest)),
+      latest
+    );
+    await upsertMatchRecord(mergedLatest, stored);
+    stored = replaceMatchRecord(stored, mergedLatest);
   }
 
   const listed = await listSeasonCandidates({ teamId, nationalTeam });
-  const storedByKey = new Map(stored.map((match) => [`${match.fixtureId}:${match.kickoffAt}`, match]));
-  const needsRefresh = (record: MatchRecord | undefined) =>
-    !record || record.archiveVersion !== MATCH_ARCHIVE_VERSION || (record.played && record.minutes == null);
+  const storedByKey = new Map(stored.map((match) => [matchRecordKey(match), match]));
   const pending = listed.candidates.filter(({ fixture }) => {
     const id = fixtureIdOf(fixture);
     const kickoff = kickoffOf(fixture);
     if (!id || !kickoff) return false;
-    return needsRefresh(storedByKey.get(`${id}:${kickoff}`));
+    return archiveRecordNeedsRefresh(storedByKey.get(`${id}:${kickoff}`));
   });
 
   let storedThisRun = 0;
@@ -435,6 +452,29 @@ export async function backfillSeasonMatchArchive(options: {
         skipped.push({ fixtureId, kickoffAt, reason: "club_friendly" });
         continue;
       }
+      const existing = fixtureId && kickoffAt ? storedByKey.get(`${fixtureId}:${kickoffAt}`) : undefined;
+      if (existing && !archiveRecordNeedsAppearanceRefresh(existing) && !competitionLabel(existing)) {
+        const competition = competitionLabel(item.fixture) || (await competitionNameForFixture(item.fixture));
+        if (!competition) {
+          skipped.push({ fixtureId, kickoffAt, reason: "missing_competition" });
+          continue;
+        }
+        const patched = applyCompetitionToMatchRecord(existing, competition);
+        if (item.teamType === "club" && isClubFriendlyMatch(patched)) {
+          if (fixtureId && kickoffAt) excludedFriendlyKeys.add(`${fixtureId}:${kickoffAt}`);
+          skipped.push({ fixtureId, kickoffAt, reason: "club_friendly" });
+          continue;
+        }
+        const saved = await upsertMatchRecord(patched, stored);
+        if (!saved) {
+          skipped.push({ fixtureId, kickoffAt, reason: "store_failed" });
+          continue;
+        }
+        stored = replaceMatchRecord(stored, patched);
+        storedByKey.set(matchRecordKey(patched), patched);
+        storedThisRun += 1;
+        continue;
+      }
       const record = await enrichFinishedFixture(item.fixture, playerId, playerName, item.teamType);
       if (!record) {
         const competition = await competitionNameForFixture(item.fixture);
@@ -452,8 +492,8 @@ export async function backfillSeasonMatchArchive(options: {
         skipped.push({ fixtureId, kickoffAt, reason: "store_failed" });
         continue;
       }
-      stored = uniqueMatches([record, ...stored.filter((match) => `${match.fixtureId}:${match.kickoffAt}` !== `${record.fixtureId}:${record.kickoffAt}`)]);
-      storedByKey.set(`${record.fixtureId}:${record.kickoffAt}`, record);
+      stored = replaceMatchRecord(stored, record);
+      storedByKey.set(matchRecordKey(record), record);
       storedThisRun += 1;
       await sleep(REQUEST_GAP_MS);
     } catch (error) {
@@ -476,7 +516,7 @@ export async function backfillSeasonMatchArchive(options: {
     if (!id || !kickoff) return false;
     if (teamType === "club" && isClubFriendlyMatch(fixture)) return false;
     if (excludedFriendlyKeys.has(`${id}:${kickoff}`)) return false;
-    return needsRefresh(storedByKey.get(`${id}:${kickoff}`));
+    return archiveRecordNeedsRefresh(storedByKey.get(`${id}:${kickoff}`));
   }).length;
 
   return {
@@ -517,16 +557,21 @@ export async function syncMatchArchiveFromRefresh(options: {
   nationalTeam?: { id?: number | null; name?: string | null } | null;
 }): Promise<{ stored: number; backfilled: number }> {
   const latest = buildMatchRecord({
-    fixture: {
-      ...options.lastFixture,
+    fixture: await fixtureWithResolvedCompetition(options.lastFixture, {
       tracked_team_name: options.lastFixture?.tracked_team_name ?? options.teamName
-    },
+    }),
     playerId: Number(options.playerId) || 6135,
     playerName: options.playerName || PLAYER_NAME,
     incidents: Array.isArray(options.lastFixture?.incidents) ? options.lastFixture.incidents : []
   });
   const existing = await readStoredMatches();
-  if (latest) await upsertMatchRecord(latest, existing);
+  if (latest) {
+    const mergedLatest = mergeLatestFixtureRecord(
+      existing.find((match) => matchRecordKey(match) === matchRecordKey(latest)),
+      latest
+    );
+    await upsertMatchRecord(mergedLatest, existing);
+  }
 
   try {
     const result = await backfillSeasonMatchArchive({ budgetMs: 20_000 });
