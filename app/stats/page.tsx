@@ -10,7 +10,7 @@ import styles from "../seo.module.css";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Hamza Choudhury season stats: appearances, minutes, goals",
+  title: { absolute: "Hamza Choudhury Stats & Minutes | Did Hamza Play?" },
   description:
     "Hamza Choudhury season stats from tracked matches: appearances, starts, minutes, goals, assists and cards for club and Bangladesh.",
   alternates: { canonical: "/stats" },
