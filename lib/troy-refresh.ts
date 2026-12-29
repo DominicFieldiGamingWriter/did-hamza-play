@@ -10,6 +10,7 @@ import {
 } from "./bsd";
 import { extractConfirmedStartingXI, hasVerifiedConfirmedTeamSheet } from "./confirmed-starting-xi";
 import { isCancelledFixture, isFinalFixture, isLiveFixture } from "./fixture-lifecycle";
+import { applyTroyFixtureOverride } from "./troy-fixture-overrides";
 import { maybePublishTroyFacebookMatchResult } from "./troy-facebook";
 import { withBsdUsageContext, trackBsdRefreshRun } from "./bsd-usage";
 
@@ -273,8 +274,8 @@ export async function runTroyRefresh() {
       const [playerResult, teamResult, clubResult, nationalResult] = await Promise.all([
         getPlayer(TROY_PLAYER_ID),
         getTeamById(TROY_CLUB_ID),
-        getTeamFixtures(TROY_CLUB_ID),
-        getTeamFixtures(TROY_NATIONAL_TEAM_ID)
+        getTeamFixtures(TROY_CLUB_ID, { upcomingLimit: 40, upcomingHorizonDays: 180 }),
+        getTeamFixtures(TROY_NATIONAL_TEAM_ID, { upcomingLimit: 20, upcomingHorizonDays: 180 })
       ]);
 
       const clubName = String(playerResult?.current_team?.name ?? playerResult?.team?.name ??
@@ -289,19 +290,29 @@ export async function runTroyRefresh() {
       let lastFixture = [clubLast, nationalLast].filter(Boolean).sort((a: any, b: any) => fixtureTime(b) - fixtureTime(a))[0] ?? null;
 
       const nextMap = new Map<number, any>();
-      for (const f of Array.isArray(clubResult?.next) ? clubResult.next : []) {
-        const tagged = tagFixture(f, "club", clubName, TROY_CLUB_ID);
-        const id = fixtureId(tagged);
-        if (id && fixtureTime(tagged) > Date.now()) nextMap.set(id, tagged);
-      }
-      for (const f of Array.isArray(nationalResult?.next) ? nationalResult.next : []) {
-        const tagged = tagFixture(f, "national", nationalName, TROY_NATIONAL_TEAM_ID);
-        const id = fixtureId(tagged);
-        if (id && fixtureTime(tagged) > Date.now()) nextMap.set(id, tagged);
-      }
-      const nextFixtures = Array.from(nextMap.values())
-        .sort((a, b) => fixtureTime(a) - fixtureTime(b))
-        .slice(0, 12);
+      const nowMs = Date.now();
+      const threeMonthsMs = nowMs + 92 * 24 * 60 * 60 * 1000;
+      const collectUpcoming = (fixtures: any[], teamType: "club" | "national", teamName: string, teamId: number) => {
+        for (const fixture of fixtures) {
+          const tagged = applyTroyFixtureOverride(tagFixture(fixture, teamType, teamName, teamId));
+          const id = fixtureId(tagged);
+          const status = String(tagged?.status ?? tagged?.time?.status ?? "").trim().toLowerCase();
+          const postponedOrAbandoned = status === "postponed" || status === "abandoned";
+          if (id && (fixtureTime(tagged) > nowMs || postponedOrAbandoned)) nextMap.set(id, tagged);
+        }
+      };
+      collectUpcoming(Array.isArray(clubResult?.next) ? clubResult.next : [], "club", clubName, TROY_CLUB_ID);
+      collectUpcoming(Array.isArray(nationalResult?.next) ? nationalResult.next : [], "national", nationalName, TROY_NATIONAL_TEAM_ID);
+      const discovered = Array.from(nextMap.values()).sort((a, b) => fixtureTime(a) - fixtureTime(b));
+      const lastNationalMs = discovered
+        .filter((fixture) => fixture?.tracked_team_type === "national")
+        .reduce((latest, fixture) => Math.max(latest, fixtureTime(fixture)), 0);
+      const horizonMs = Math.max(threeMonthsMs, lastNationalMs > 0 ? lastNationalMs + 3 * 24 * 60 * 60 * 1000 : 0);
+      const nextFixtures = discovered.filter((fixture) => {
+        const kickoff = fixtureTime(fixture);
+        const status = String(fixture?.status ?? "").trim().toLowerCase();
+        return kickoff <= horizonMs || status === "postponed" || status === "abandoned" || fixture?.tracked_team_type === "national";
+      });
 
       let latestStatus = lastFixture ? await buildPlayerAppearance(lastFixture) : null;
       if (lastFixture && latestStatus) {

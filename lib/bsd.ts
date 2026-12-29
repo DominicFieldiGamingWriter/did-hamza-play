@@ -1212,16 +1212,23 @@ const getCachedGlobalLiveEvents = unstable_cache(
 
 async function getTeamFixturesForTeam(
   teamFilter: Record<string, string | number>,
-  teamMatches: (fixture: any) => boolean
+  teamMatches: (fixture: any) => boolean,
+  options: { upcomingLimit?: number; upcomingHorizonDays?: number } = {}
 ) {
   const queryNowMs = Date.now();
   const todayUtc = new Date(queryNowMs).toISOString().slice(0, 10);
   const finishedFrom = new Date(queryNowMs - 3 * 365 * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
-  const upcomingTo = new Date(queryNowMs + 365 * 24 * 60 * 60 * 1000)
+  const upcomingHorizonDays = Number.isFinite(options.upcomingHorizonDays)
+    ? Math.max(90, Math.floor(Number(options.upcomingHorizonDays)))
+    : 365;
+  const upcomingTo = new Date(queryNowMs + upcomingHorizonDays * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
+  const upcomingLimit = Number.isFinite(options.upcomingLimit)
+    ? Math.max(1, Math.floor(Number(options.upcomingLimit)))
+    : 6;
   const liveFrom = new Date(queryNowMs - 7 * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
@@ -1462,7 +1469,7 @@ async function getTeamFixturesForTeam(
   const next =
     await Promise.all(
       upcoming
-        .slice(0, 6)
+        .slice(0, upcomingLimit)
         .map(
           (fixture) =>
             resolveFixture(fixture)
@@ -1477,7 +1484,8 @@ async function getTeamFixturesForTeam(
 }
 
 export async function getTeamFixtures(
-  teamId: number
+  teamId: number,
+  options: { upcomingLimit?: number; upcomingHorizonDays?: number } = {}
 ) {
   if (!Number.isFinite(teamId) || teamId <= 0) {
     throw new Error("A valid team ID is required.");
@@ -1486,7 +1494,8 @@ export async function getTeamFixtures(
   return getTeamFixturesForTeam(
     { team_id: teamId },
     (fixture) =>
-      fixtureBelongsToTeam(fixture, teamId)
+      fixtureBelongsToTeam(fixture, teamId),
+    options
   );
 }
 
