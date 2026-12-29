@@ -4,9 +4,9 @@ import styles from "../seo.module.css";
 export const SITE_NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/matches", label: "Matches" },
-  { href: "/stats", label: "Season stats" },
+  { href: "/stats", label: "Season" },
   { href: "/faq", label: "FAQ" },
-  { href: "/about", label: "About Hamza" },
+  { href: "/about", label: "About" },
   { href: "/privacy", label: "Privacy" }
 ] as const;
 

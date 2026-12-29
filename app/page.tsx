@@ -102,8 +102,7 @@ function PlayerOddsCard({
 
   return (
     <section className={`${styles.panel} ${styles.playerOddsPanel}`}>
-      <div className={styles.playerOddsKicker}>Player Specials</div>
-      <h2 className={styles.panelHeading}>Next-Match Player Odds</h2>
+      <h2 className={styles.panelHeading}>Next Match – Player Specials</h2>
       <div className={styles.cardDetail}>{homepagePlayerOddsSubtitle(fixtureName)}</div>
 
       <div className={styles.playerOddsGrid}>
@@ -120,7 +119,6 @@ function PlayerOddsCard({
       </div>
 
       <div className={styles.playerOddsFooter}>
-        <p className={styles.playerOddsNote}>Aggregated decimal odds</p>
         <PlayerOddsAffiliateLink
           className={styles.playerOddsCta}
           label="Bet on Hamza player markets"
