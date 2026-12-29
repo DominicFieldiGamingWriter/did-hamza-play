@@ -4,6 +4,7 @@ import {
   buildMatchRecord,
   buildSeasonStats,
   hasEnoughMatchData,
+  isClubFriendlyMatch,
   matchSlug
 } from "../lib/match-record.ts";
 import { getSiteUrl } from "../lib/site.ts";
@@ -206,6 +207,41 @@ test("derives substitute minutes from the entry minute", () => {
   assert.equal(record.played, true);
   assert.equal(record.minutes, 18);
   assert.equal(record.appearanceSummary, "Came off the bench · 18 mins");
+});
+
+test("club friendlies are excluded while official and international matches stay eligible", () => {
+  assert.equal(isClubFriendlyMatch({
+    competition: "Club Friendlies",
+    home: { name: "VfL Bochum 1848" },
+    away: { name: "Sheffield United" },
+    tracked_team_type: "club"
+  }), true);
+  assert.equal(isClubFriendlyMatch({
+    competition: "Championship",
+    home: { name: "Sheffield United" },
+    away: { name: "Middlesbrough" },
+    tracked_team_type: "club"
+  }), false);
+  assert.equal(isClubFriendlyMatch({
+    competition: "International Friendly",
+    home: { name: "Bangladesh" },
+    away: { name: "San Marino" },
+    tracked_team_type: "national"
+  }), false);
+  assert.equal(buildMatchRecord({
+    fixture: {
+      id: 219548,
+      status: "finished",
+      kickoff_at: "2026-08-01T14:00:00.000Z",
+      home: { name: "VfL Bochum 1848" },
+      away: { name: "Sheffield United" },
+      home_score: 0,
+      away_score: 0,
+      league_name: "Club Friendlies",
+      player_status: { played: false, appearance: { started: false, summary: "Not in the squad." } }
+    },
+    playerId: 6135
+  }), null);
 });
 
 test("match slugs stay unique and readable", () => {

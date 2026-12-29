@@ -963,7 +963,34 @@ function firstTeamFixtureRejectionReason(fixture: any): string | null {
   collect(fixture);
   return youthPattern.test(metadataText.join(" ")) ? "youth_or_reserve_competition_metadata" : null;
 }
+function isClubFriendlyFixture(fixture: any): boolean {
+  const competition = [
+    fixture?.league?.name,
+    fixture?.competition?.name,
+    fixture?.league_name,
+    fixture?.competition_name,
+    typeof fixture?.league === "string" ? fixture.league : null
+  ]
+    .map((value) => String(value ?? "").toLowerCase())
+    .join(" ");
+  const teams = `${getFixtureTeamName(fixture, "home")} ${getFixtureTeamName(fixture, "away")}`.toLowerCase();
+  const international = /\bbangladesh\b/.test(teams) ||
+    /\b(international|fifa|afc|saff|asian cup|world cup|nations league)\b/.test(competition);
+  if (international) return false;
+  return /\b(club friendlies|club friendly|friendlies|friendly|pre-?season|exhibition)\b/.test(competition);
+}
+
 function isEligibleFirstTeamFixture(fixture: any): boolean {
+  if (isClubFriendlyFixture(fixture)) {
+    console.warn("BSD_FIXTURE_REJECTED", JSON.stringify({
+      id: fixture?.id ?? fixture?.event_id ?? null,
+      reason: "club_friendly",
+      competition: fixture?.league?.name ?? fixture?.competition?.name ?? fixture?.league_name ?? fixture?.competition_name ?? null,
+      home: getFixtureTeamName(fixture, "home"),
+      away: getFixtureTeamName(fixture, "away")
+    }));
+    return false;
+  }
   const reason = firstTeamFixtureRejectionReason(fixture);
   if (reason) {
     console.warn("BSD_FIXTURE_REJECTED", JSON.stringify({

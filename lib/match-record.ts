@@ -157,6 +157,29 @@ export function scoreOf(fixture: any, side: "home" | "away"): number | null {
   return Number.isFinite(score) && score >= 0 ? score : null;
 }
 
+export function isInternationalFixture(fixture: any): boolean {
+  if (teamTypeOf(fixture) === "national") return true;
+  const names = [teamNameOf(fixture, "home"), teamNameOf(fixture, "away"), String(fixture?.trackedTeamName ?? fixture?.tracked_team_name ?? "")]
+    .map((name) => name.trim().toLowerCase());
+  if (names.some((name) => name === "bangladesh" || name.startsWith("bangladesh "))) return true;
+  const competition = competitionOf(fixture).toLowerCase();
+  return /\b(international|fifa|afc|saff|asian cup|world cup|nations league|friendly international)\b/.test(competition);
+}
+
+export function isClubFriendlyMatch(fixture: any): boolean {
+  if (!fixture || isInternationalFixture(fixture)) return false;
+  const competition = [
+    competitionOf(fixture),
+    fixture?.competition,
+    fixture?.league_name,
+    fixture?.competition_name,
+    fixture?.league?.name
+  ]
+    .map((value) => String(value ?? "").toLowerCase())
+    .join(" ");
+  return /\b(club friendlies|club friendly|friendlies|friendly|pre-?season|exhibition)\b/.test(competition);
+}
+
 export function competitionOf(fixture: any): string {
   const candidates = [
     fixture?.competition,
@@ -672,6 +695,7 @@ export function buildMatchRecord(options: {
   const homeName = teamNameOf(fixture, "home");
   const awayName = teamNameOf(fixture, "away");
   if (!fixtureId || !kickoffAt || !homeName || !awayName) return null;
+  if (isClubFriendlyMatch(fixture)) return null;
   if (!isFinalFixture(fixture) && fixture?.status !== "finished") {
     const homeScore = scoreOf(fixture, "home");
     const awayScore = scoreOf(fixture, "away");

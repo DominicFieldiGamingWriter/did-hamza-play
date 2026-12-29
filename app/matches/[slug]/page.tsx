@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import SeoShell from "../../components/seo-shell";
 import JsonLd from "../../components/json-ld";
-import { getPublishedMatchBySlug, getPublishedMatches } from "../../../lib/match-archive";
+import { getPublishedMatchBySlug, getPublishedMatches, isHiddenClubFriendlySlug } from "../../../lib/match-archive";
 import { formatMatchDate } from "../../../lib/match-record";
 import { absoluteUrl, ogImages, PLAYER_NAME, SITE_NAME } from "../../../lib/site";
 import styles from "../../seo.module.css";
@@ -24,6 +24,9 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
+  if (await isHiddenClubFriendlySlug(slug)) {
+    permanentRedirect("/matches");
+  }
   const match = await getPublishedMatchBySlug(slug);
   if (!match) {
     return { title: "Match not found", robots: { index: false, follow: false } };
@@ -53,6 +56,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function MatchPage({ params }: PageProps) {
   const { slug } = await params;
+  if (await isHiddenClubFriendlySlug(slug)) {
+    permanentRedirect("/matches");
+  }
   const match = await getPublishedMatchBySlug(slug);
   if (!match) notFound();
 
