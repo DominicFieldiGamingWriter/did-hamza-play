@@ -6,7 +6,7 @@ import { groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import type { Metadata } from "next";
 
-const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=hamza-bet-button&s2=didhamzaplay&id=3tra"; // Add Hamza's own affiliate URL here when available.
+const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
 function MiniOddsLink({
   label,
@@ -1423,7 +1423,7 @@ export default async function Home() {
               </div>
               <a
                 className={styles.hamzaAffiliateLink}
-                href="https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=hamza-bet-button&s2=didhamzaplay&id=3tra"
+                href="https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -1679,7 +1679,7 @@ export default async function Home() {
 
               <a
                 className={styles.hamzaAffiliateLink}
-                href="https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=hamza-bet-button&s2=didhamzaplay&id=3tra"
+                href="https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"
                 target="_blank"
                 rel="noopener noreferrer"
               >
