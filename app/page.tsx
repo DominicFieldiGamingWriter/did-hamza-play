@@ -5,6 +5,11 @@ import styles from "./mockup/mockup.module.css";
 import { groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import type { Metadata } from "next";
+import Link from "next/link";
+import SiteNav from "./components/site-nav";
+import seoStyles from "./seo.module.css";
+import { DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
+import { buildMatchRecord } from "../lib/match-record";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
@@ -907,12 +912,8 @@ export async function generateMetadata(): Promise<Metadata> {
     : "Did Hamza Choudhury Play?";
   const description = fixture
     ? `Hamza Choudhury ${status}${match ? ` in ${match}` : ""}. See his appearance, minutes played, goals and assists on DidHamzaPlay.`
-    : "Did Hamza Choudhury play in his last match for club or country? Find out whether Hamza started, was on the bench, scored or assisted in his latest game.";
-  const image = played ? "/hamza-happy.png" : "/hamza-serious.png";
-  const siteUrl =
-    process.env.SITE_URL ??
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    "https://www.didhamzaplay.com";
+    : DEFAULT_DESCRIPTION;
+  const siteUrl = getSiteUrl();
 
   return {
     alternates: { canonical: "/" },
@@ -925,13 +926,18 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       locale: "en_GB",
-      images: [{ url: image, alt: "Hamza Choudhury" }]
+      images: [{
+        url: OG_IMAGE_PATH,
+        width: OG_IMAGE_WIDTH,
+        height: OG_IMAGE_HEIGHT,
+        alt: "Did Hamza Play? Hamza Choudhury match tracker"
+      }]
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [image]
+      images: [OG_IMAGE_PATH]
     }
   };
 }
@@ -982,9 +988,23 @@ export default async function Home() {
           <header className={styles.siteHeader}>
             <h1 className={styles.brandTitle}>DID <span>HAMZA</span> PLAY?</h1>
           </header>
+          <div className={seoStyles.homeNavWrap}>
+            <SiteNav current="/" />
+          </div>
           <section className={styles.panel}>
             <h2>Data unavailable</h2>
             <p className={styles.sectionIntro}>Hamza's match information could not be loaded. Please try again shortly.</p>
+            <p className={styles.sectionIntro}>
+              <Link href="/matches">Match list</Link>
+              {" · "}
+              <Link href="/stats">Season stats</Link>
+              {" · "}
+              <Link href="/faq">FAQ</Link>
+              {" · "}
+              <Link href="/about">About</Link>
+              {" · "}
+              <Link href="/privacy">Privacy</Link>
+            </p>
           </section>
         </div>
       </main>
@@ -1109,9 +1129,7 @@ export default async function Home() {
     true;
 
   const facebookShareUrl = buildHamzaFacebookShareUrl(
-    process.env.SITE_URL ??
-      process.env.NEXT_PUBLIC_SITE_URL ??
-      "https://www.didhamzaplay.com",
+    getSiteUrl(),
     lastFixture,
     latestStatus
   );
@@ -1361,6 +1379,9 @@ export default async function Home() {
         </header>
 
         <div className={styles.pageSections}>
+          <div className={seoStyles.homeNavWrap}>
+            <SiteNav current="/" />
+          </div>
 {liveFixture && (
             <section className={styles.livePanel}>
               <div className={styles.cardHeader}>
@@ -1543,6 +1564,18 @@ export default async function Home() {
                     <strong>{hamzaMatchRating !== null ? `${hamzaMatchRating.toFixed(1)}/10` : "—"}</strong>
                   </div>
                 </div>
+                {(() => {
+                  const matchPage = buildMatchRecord({
+                    fixture: lastFixture,
+                    playerId: hamzaPlayerId,
+                    incidents: Array.isArray(lastFixture?.incidents) ? lastFixture.incidents : []
+                  });
+                  return matchPage ? (
+                    <p className={styles.sectionIntro}>
+                      <Link href={`/matches/${matchPage.slug}`}>Open the permanent page for this match</Link>
+                    </p>
+                  ) : null;
+                })()}
               </div>
             </section>
           )}
@@ -1561,7 +1594,7 @@ export default async function Home() {
                 subbedOnMinute: appearance?.subbed_on_minute ?? null,
                 subbedOffMinute: appearance?.subbed_off_minute ?? null
               }}
-              siteUrl={process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.didhamzaplay.com"}
+              siteUrl={getSiteUrl()}
               facebookShareUrl={facebookShareUrl}
             />
           )}
@@ -1936,7 +1969,18 @@ export default async function Home() {
                     Follow on Facebook
                   </a>
                 </div>
-            <div className={styles.footerBottom}>
+              <p className={styles.sectionIntro}>
+                <Link href="/matches">Match list</Link>
+                {" · "}
+                <Link href="/stats">Season stats</Link>
+                {" · "}
+                <Link href="/faq">FAQ</Link>
+                {" · "}
+                <Link href="/about">About</Link>
+                {" · "}
+                <Link href="/privacy">Privacy</Link>
+              </p>
+              <div className={styles.footerBottom}>
               <p className={styles.footerResponsible}>
                 <strong>
                   Do not attempt to bet unless gambling is legal in your jurisdiction and you are of legal age. Gamble responsibly.

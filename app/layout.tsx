@@ -1,24 +1,69 @@
 import "./globals.css";
 import type { Metadata } from "next";
 import Script from "next/script";
+import JsonLd from "./components/json-ld";
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_TITLE,
+  getSiteUrl,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_PATH,
+  OG_IMAGE_WIDTH,
+  PLAYER_NAME,
+  SITE_NAME
+} from "../lib/site";
 
-const siteUrl =
-  process.env.SITE_URL ??
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  "https://www.didhamzaplay.com";
+const siteUrl = getSiteUrl();
 
 const personJsonLd = {
   "@context": "https://schema.org",
   "@type": "Person",
-  name: "Hamza Choudhury",
+  name: PLAYER_NAME,
+  alternateName: "Hamza Dewan Choudhury",
   jobTitle: "Footballer",
+  birthDate: "1997-10-01",
   url: siteUrl
+};
+
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE_NAME,
+  url: siteUrl,
+  description: DEFAULT_DESCRIPTION
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Did Hamza Choudhury Play?",
-  description: "Did Hamza Choudhury play in his last match for club or country? Find out whether Hamza started, was on the bench, scored or assisted in his latest game."
+  title: {
+    default: DEFAULT_TITLE,
+    template: `%s | ${SITE_NAME}`
+  },
+  description: DEFAULT_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_GB",
+    url: siteUrl,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [
+      {
+        url: OG_IMAGE_PATH,
+        width: OG_IMAGE_WIDTH,
+        height: OG_IMAGE_HEIGHT,
+        alt: "Did Hamza Play? Hamza Choudhury match tracker"
+      }
+    ]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [OG_IMAGE_PATH]
+  },
+  robots: { index: true, follow: true }
 };
 
 export default function RootLayout({
@@ -29,12 +74,8 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(personJsonLd)
-          }}
-        />
+        <JsonLd data={personJsonLd} />
+        <JsonLd data={websiteJsonLd} />
         {children}
 
         <Script

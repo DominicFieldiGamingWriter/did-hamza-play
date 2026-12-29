@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildMatchRecord,
+  buildSeasonStats,
+  hasEnoughMatchData,
+  matchSlug
+} from "../lib/match-record.ts";
+import { getSiteUrl } from "../lib/site.ts";
+
+const lastFixture = {
+  id: 214246,
+  status: "finished",
+  kickoff_at: "2026-12-26T15:00:00.000Z",
+  home: { name: "Sheffield United" },
+  away: { name: "Middlesbrough" },
+  home_score: 1,
+  away_score: 0,
+  league_name: "Championship",
+  tracked_team_type: "club",
+  player_status: {
+    played: true,
+    appearance: {
+      started: true,
+      minutes: 90,
+      summary: "Started. Played 90 mins."
+    }
+  },
+  incidents: [
+    {
+      type: "goal",
+      minute: 18,
+      player_id: 99,
+      player_name: "Díaz",
+      assist_id: 88,
+      assist_name: "Ayew",
+      is_home: true
+    }
+  ]
+};
+
+test("canonical site URL stays on the public domain", () => {
+  assert.equal(getSiteUrl(), "https://www.didhamzaplay.com");
+});
+
+test("builds a permanent match record from the cached last fixture", () => {
+  const record = buildMatchRecord({
+    fixture: lastFixture,
+    playerId: 6135,
+    playerName: "Hamza Choudhury"
+  });
+  assert.ok(record);
+  assert.equal(record.slug, "2026-12-26-sheffield-united-vs-middlesbrough-214246");
+  assert.equal(record.played, true);
+  assert.equal(record.minutes, 90);
+  assert.match(record.summary, /Hamza Choudhury started and played 90 minutes/);
+  assert.equal(hasEnoughMatchData(record), true);
+});
+
+test("skips match pages that have no appearance data", () => {
+  const record = buildMatchRecord({
+    fixture: {
+      id: 1,
+      status: "finished",
+      kickoff_at: "2026-12-01T15:00:00.000Z",
+      home: { name: "Sheffield United" },
+      away: { name: "Burnley" },
+      home_score: 0,
+      away_score: 0
+    },
+    playerId: 6135
+  });
+  assert.equal(record, null);
+});
+
+test("season stats count appearances and minutes from stored matches", () => {
+  const record = buildMatchRecord({
+    fixture: lastFixture,
+    playerId: 6135
+  });
+  const stats = buildSeasonStats(record ? [record] : [], new Date("2026-12-29T00:00:00.000Z"));
+  assert.equal(stats.seasonLabel, "2026/27");
+  assert.equal(stats.appearances, 1);
+  assert.equal(stats.starts, 1);
+  assert.equal(stats.minutes, 90);
+});
+
+test("match slugs stay unique and readable", () => {
+  assert.equal(
+    matchSlug({
+      kickoffAt: "2026-12-26T15:00:00.000Z",
+      homeName: "Sheffield United",
+      awayName: "Middlesbrough",
+      fixtureId: 214246
+    }),
+    "2026-12-26-sheffield-united-vs-middlesbrough-214246"
+  );
+});

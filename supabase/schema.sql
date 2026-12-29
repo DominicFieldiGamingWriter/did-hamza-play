@@ -18,6 +18,20 @@ alter table public.player_page enable row level security;
 -- The website reads through the server using the Supabase service-role key.
 -- Do not create a public SELECT policy for this table.
 
+create table if not exists public.player_match_archive (
+  fixture_id bigint not null,
+  kickoff_at timestamptz not null,
+  slug text not null,
+  record jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (fixture_id, kickoff_at)
+);
+
+create unique index if not exists player_match_archive_slug_idx
+  on public.player_match_archive (slug);
+
+alter table public.player_match_archive enable row level security;
+
 create table if not exists public.bsd_api_circuit_breaker (
   id smallint primary key default 1,
   blocked_until timestamptz,

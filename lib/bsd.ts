@@ -1489,6 +1489,49 @@ export async function getEvent(eventId: number) {
   return getEventById(eventId);
 }
 
+async function getFinishedFixturesForFilter(
+  teamFilter: Record<string, string | number>,
+  teamMatches: (fixture: any) => boolean
+) {
+  const queryNowMs = Date.now();
+  const todayUtc = new Date(queryNowMs).toISOString().slice(0, 10);
+  const finishedFrom = new Date(queryNowMs - 400 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const finishedData = await bsdGet<any>("/events/", {
+    ...teamFilter,
+    date_from: finishedFrom,
+    date_to: todayUtc,
+    status: "finished",
+    limit: 100
+  });
+  return responseArray(finishedData)
+    .filter((fixture: any) => isEligibleFirstTeamFixture(fixture) && teamMatches(fixture))
+    .filter((fixture: any) => fixtureTimestamp(fixture) > 0 && fixtureTimestamp(fixture) <= queryNowMs)
+    .sort((a: any, b: any) => fixtureTimestamp(b) - fixtureTimestamp(a));
+}
+
+export async function getFinishedTeamFixtures(teamId: number) {
+  if (!Number.isFinite(teamId) || teamId <= 0) {
+    throw new Error("A valid team ID is required.");
+  }
+  return getFinishedFixturesForFilter(
+    { team_id: teamId },
+    (fixture) => fixtureBelongsToTeam(fixture, teamId)
+  );
+}
+
+export async function getFinishedTeamFixturesByName(teamName: string) {
+  const name = teamName.trim();
+  if (!name) {
+    throw new Error("A team name is required for fixture lookup.");
+  }
+  return getFinishedFixturesForFilter(
+    { team_name: name },
+    (fixture) => fixtureBelongsToTeamName(fixture, name)
+  );
+}
+
 export async function getUpcomingFixturesForTeam(teamId: number) {
   if (!Number.isSafeInteger(teamId) || teamId <= 0) {
     throw new Error("A valid team ID is required.");
