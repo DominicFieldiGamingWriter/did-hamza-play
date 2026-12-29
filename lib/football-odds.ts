@@ -3,8 +3,7 @@ export type ConsensusFootballOdds = {
   btts: { yes: number | null; no: number | null };
   drawNoBet: { home: number | null; away: number | null };
   overUnder25: { over: number | null; under: number | null };
-  cleanSheetHome: { yes: number | null; no: number | null };
-  cleanSheetAway: { yes: number | null; no: number | null };
+  asianHandicap: { line: number | null; home: number | null; away: number | null };
   updatedAt: string | null;
 };
 
@@ -73,10 +72,9 @@ function pricesForMarket<T extends string>(
 
     if (expectedLine !== undefined) {
       const rawLine = row?.line ?? row?.market_line;
-      if (rawLine !== null && rawLine !== undefined && String(rawLine).trim() !== "") {
-        const line = Number(rawLine);
-        if (!Number.isFinite(line) || Math.abs(line - expectedLine) > 0.0001) continue;
-      }
+      if (rawLine === null || rawLine === undefined || String(rawLine).trim() === "") continue;
+      const line = Number(rawLine);
+      if (!Number.isFinite(line) || Math.abs(line - expectedLine) > 0.0001) continue;
     }
 
     const outcome = normaliseToken(row?.outcome);
@@ -115,14 +113,25 @@ export function parseConsensusFootballOdds(payload: any): ConsensusFootballOdds 
     over: ["over"],
     under: ["under"]
   }, 2.5);
-  const cleanSheetHome = pricesForMarket(consensusRows, "clean_sheet_home", {
-    yes: ["yes"],
-    no: ["no"]
-  });
-  const cleanSheetAway = pricesForMarket(consensusRows, "clean_sheet_away", {
-    yes: ["yes"],
-    no: ["no"]
-  });
+  // Use the first full-time consensus handicap line returned by the API.
+  // BSD's line is home-relative, so the away side is its exact opposite.
+  const firstHandicapRow = consensusRows.find(row =>
+    normaliseToken(row?.market) === "asianhandicap" &&
+    row?.line !== null &&
+    row?.line !== undefined &&
+    String(row.line).trim() !== "" &&
+    Number.isFinite(Number(row.line))
+  );
+  const handicapLine = firstHandicapRow ? Number(firstHandicapRow.line) : null;
+  const asianHandicap = handicapLine === null
+    ? { line: null, home: null, away: null }
+    : {
+        line: handicapLine,
+        ...pricesForMarket(consensusRows, "asian_handicap", {
+          home: ["home", "1"],
+          away: ["away", "2"]
+        }, handicapLine)
+      };
 
   const timestamps = consensusRows
     .map(row => typeof row?.updated_at === "string" ? row.updated_at : null)
@@ -134,8 +143,7 @@ export function parseConsensusFootballOdds(payload: any): ConsensusFootballOdds 
     btts,
     drawNoBet,
     overUnder25,
-    cleanSheetHome,
-    cleanSheetAway,
+    asianHandicap,
     updatedAt: timestamps[0] ?? null
   };
 }

@@ -709,11 +709,21 @@ function hasAnyOverUnder25(odds: any): boolean {
   );
 }
 
-function hasAnyCleanSheet(odds: any): boolean {
+function hasAnyAsianHandicap(odds: any): boolean {
   return (
-    hasAnyBTTS(odds?.cleanSheetHome) ||
-    hasAnyBTTS(odds?.cleanSheetAway)
+    numericPrice(odds?.home) !== null ||
+    numericPrice(odds?.away) !== null
   );
+}
+
+function formatAsianHandicapLabel(side: "home" | "away", odds: any): string {
+  const homeLine = Number(odds?.line);
+  if (!Number.isFinite(homeLine)) return side.toUpperCase();
+
+  const sideLine = side === "home" ? homeLine : -homeLine;
+  const amount = Number(Math.abs(sideLine).toFixed(2)).toString();
+  const sign = sideLine > 0 ? "+" : sideLine < 0 ? "-" : "";
+  return `${side.toUpperCase()} ${sign}${amount}`;
 }
 
 async function getConsensusMatchOdds(fixture: any) {
@@ -1635,7 +1645,7 @@ export default async function Home() {
                 </div>
               )}
 
-              {(hasAnyOverUnder25(nextFixtureOdds?.overUnder25) || hasAnyCleanSheet(nextFixtureOdds)) && (
+              {(hasAnyOverUnder25(nextFixtureOdds?.overUnder25) || hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap)) && (
                 <div className={styles.nextMatchExtraOdds}>
                   {hasAnyOverUnder25(nextFixtureOdds?.overUnder25) && (
                     <div className={styles.nextMatchExtraMarket}>
@@ -1651,36 +1661,15 @@ export default async function Home() {
                     </div>
                   )}
 
-                  {hasAnyCleanSheet(nextFixtureOdds) && (
+                  {hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap) && (
                     <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>CLEAN SHEET</div>
-                      <div className={styles.nextMatchCleanSheetGroups}>
-                        {hasAnyBTTS(nextFixtureOdds?.cleanSheetHome) && (
-                          <div className={styles.nextMatchCleanSheetSide}>
-                            <span className={styles.nextMatchCleanSheetTeam}>HOME</span>
-                            <div className={styles.oddsGrid}>
-                              {numericPrice(nextFixtureOdds?.cleanSheetHome?.yes) !== null && (
-                                <OddsButton label="YES" price={formatOddsPrice(nextFixtureOdds?.cleanSheetHome?.yes)} />
-                              )}
-                              {numericPrice(nextFixtureOdds?.cleanSheetHome?.no) !== null && (
-                                <OddsButton label="NO" price={formatOddsPrice(nextFixtureOdds?.cleanSheetHome?.no)} />
-                              )}
-                            </div>
-                          </div>
+                      <div className={styles.oddsLabel}>ASIAN HANDICAP</div>
+                      <div className={styles.oddsGrid}>
+                        {numericPrice(nextFixtureOdds?.asianHandicap?.home) !== null && (
+                          <OddsButton label={formatAsianHandicapLabel("home", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.home)} />
                         )}
-
-                        {hasAnyBTTS(nextFixtureOdds?.cleanSheetAway) && (
-                          <div className={styles.nextMatchCleanSheetSide}>
-                            <span className={styles.nextMatchCleanSheetTeam}>AWAY</span>
-                            <div className={styles.oddsGrid}>
-                              {numericPrice(nextFixtureOdds?.cleanSheetAway?.yes) !== null && (
-                                <OddsButton label="YES" price={formatOddsPrice(nextFixtureOdds?.cleanSheetAway?.yes)} />
-                              )}
-                              {numericPrice(nextFixtureOdds?.cleanSheetAway?.no) !== null && (
-                                <OddsButton label="NO" price={formatOddsPrice(nextFixtureOdds?.cleanSheetAway?.no)} />
-                              )}
-                            </div>
-                          </div>
+                        {numericPrice(nextFixtureOdds?.asianHandicap?.away) !== null && (
+                          <OddsButton label={formatAsianHandicapLabel("away", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.away)} />
                         )}
                       </div>
                     </div>
