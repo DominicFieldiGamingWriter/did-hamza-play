@@ -689,14 +689,32 @@ export async function getEventOdds(fixtureId: number) {
 
 export async function getEventOddsRows(
   fixtureId: number,
-  market = "1x2"
+  market?: string
 ) {
   if (!Number.isSafeInteger(fixtureId) || fixtureId <= 0) return null;
-  return bsdGet<any>("/odds/", {
+
+  const params: Record<string, string | number | undefined> = {
     event_id: fixtureId,
-    market,
-    limit: 100
-  });
+    limit: 200,
+    ...(market ? { market } : {})
+  };
+
+  // Keep explicitly filtered calls (for example Facebook's 1X2 lookup)
+  // unchanged. The website's all-market odds request is cached per fixture.
+  if (market) {
+    return bsdGet<any>("/odds/", params);
+  }
+
+  const getCachedAllMarkets = unstable_cache(
+    async () => bsdGet<any>("/odds/", params),
+    ["bsd-event-odds-all-markets-v1", String(fixtureId)],
+    {
+      revalidate: 900,
+      tags: [`odds-${fixtureId}`]
+    }
+  );
+
+  return getCachedAllMarkets();
 }
 
 export async function getBsdEventsForDiagnostics(
