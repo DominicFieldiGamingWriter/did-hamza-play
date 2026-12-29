@@ -10,10 +10,12 @@ export const SITE_NAV_LINKS = [
   { href: "/privacy", label: "Privacy" }
 ] as const;
 
+export const SITE_TOP_NAV_LINKS = SITE_NAV_LINKS.filter((link) => link.href !== "/");
+
 export default function SiteNav({ current }: { current?: string }) {
   return (
     <nav className={styles.nav} aria-label="Site">
-      {SITE_NAV_LINKS.map((link) => (
+      {SITE_TOP_NAV_LINKS.map((link) => (
         <Link
           key={link.href}
           href={link.href}

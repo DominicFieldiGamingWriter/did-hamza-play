@@ -18,10 +18,5 @@ export const FAQ_ITEMS = [
     question: "How often is the site updated?",
     answer:
       "Live and post-match checks run around kick-off and full time. Completed matches are then kept as permanent pages so older results stay available after the homepage moves on to the next fixture."
-  },
-  {
-    question: "Where does the match data come from?",
-    answer:
-      "Appearance and fixture information comes from the BSD football API and is cached for this site. If a provider has not published a complete team sheet or player statistics, the match page is omitted until that data is available."
   }
 ] as const;

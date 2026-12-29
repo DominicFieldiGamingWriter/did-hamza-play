@@ -20,6 +20,10 @@ export const metadata: Metadata = {
     url: "/stats",
     siteName: SITE_NAME,
     images: ogImages()
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ogImages()
   }
 };
 

@@ -1,9 +1,10 @@
-import Link from "next/link";
+import BrandHero from "./brand-hero";
 import SiteFooterNav from "./site-footer-nav";
 import SiteNav from "./site-nav";
+import { getHamzaLatestPlayed } from "../../lib/hamza-player-page";
 import styles from "../seo.module.css";
 
-export default function SeoShell({
+export default async function SeoShell({
   current,
   footerCurrent,
   children
@@ -12,17 +13,15 @@ export default function SeoShell({
   footerCurrent?: string;
   children: React.ReactNode;
 }) {
+  const latestPlayed = await getHamzaLatestPlayed();
+
   return (
     <main className={styles.root}>
       <div className={styles.shell}>
-        <header className={styles.header}>
-          <p className={styles.brand}>
-            <Link href="/">
-              DID <span>HAMZA</span> PLAY?
-            </Link>
-          </p>
+        <BrandHero latestPlayed={latestPlayed} homeLink />
+        <div className={styles.homeNavWrap}>
           <SiteNav current={current} />
-        </header>
+        </div>
         {children}
         <footer className={styles.footer}>
           <p>Hamza Choudhury appearances, minutes and match stats for club and Bangladesh.</p>

@@ -5,6 +5,8 @@ import JsonLd from "../components/json-ld";
 import { absoluteUrl, ogImages, PLAYER_FULL_NAME, PLAYER_NAME, SITE_NAME } from "../../lib/site";
 import styles from "../seo.module.css";
 
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: { absolute: "About Hamza Choudhury | Did Hamza Play?" },
   description:
@@ -15,6 +17,10 @@ export const metadata: Metadata = {
     description: "What this site tracks and a short background on Hamza Choudhury.",
     url: "/about",
     siteName: SITE_NAME,
+    images: ogImages()
+  },
+  twitter: {
+    card: "summary_large_image",
     images: ogImages()
   }
 };

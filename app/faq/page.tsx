@@ -5,6 +5,8 @@ import { FAQ_ITEMS } from "../../lib/faq";
 import { absoluteUrl, ogImages, SITE_NAME } from "../../lib/site";
 import styles from "../seo.module.css";
 
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: { absolute: "Hamza Choudhury FAQ | Did Hamza Play?" },
   description:
@@ -15,6 +17,10 @@ export const metadata: Metadata = {
     description: "How to check Hamza Choudhury appearances, minutes and match stats.",
     url: "/faq",
     siteName: SITE_NAME,
+    images: ogImages()
+  },
+  twitter: {
+    card: "summary_large_image",
     images: ogImages()
   }
 };

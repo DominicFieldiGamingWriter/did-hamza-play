@@ -11,7 +11,14 @@ import SiteFooterNav from "./components/site-footer-nav";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
 import { CANONICAL_HOME_URL, DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
-import { buildMatchRecord, isClubFriendlyMatch } from "../lib/match-record";
+import { buildMatchRecord } from "../lib/match-record";
+import {
+  getCachedHamzaPlayerPage,
+  hamzaLastFixture,
+  hamzaLatestPlayedFromData,
+  hamzaLatestStatus
+} from "../lib/hamza-player-page";
+import BrandHero from "./components/brand-hero";
 import { homepagePlayerOddsSubtitle, homepagePlayerOddsTiles } from "../lib/player-odds-display";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
@@ -86,6 +93,54 @@ function PlayerOddsAffiliateLink({
     >
       {children}
     </a>
+  );
+}
+
+function HomepageFooter() {
+  return (
+    <footer className={`${styles.panel} ${styles.footer}`}>
+      <div className={styles.footerLayout}>
+        <div className={styles.footerCopy}>
+          <div className={styles.footerFacebookRow}>
+            <a
+              className={styles.footerFacebookIcon}
+              href="https://www.facebook.com/profile.php?id=61596716102983"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Follow Did Hamza Play on Facebook"
+              title="Follow on Facebook"
+            >
+              <svg width="24" height="24" viewBox="0 0 448 512" aria-hidden="true" focusable="false">
+                <path fill="#1877F2" d="M400 32H48C21.5 32 0 53.5 0 80v352c0 26.5 21.5 48 48 48h137.3V327.7h-63V256h63v-54.6c0-62.1 37-96.5 93.7-96.5 27.1 0 55.5 4.8 55.5 4.8v61h-31.3c-30.8 0-40.4 19.1-40.4 38.7V256h68.8l-11 71.7h-57.8V480H400c26.5 0 48-21.5 48-48V80c0-26.5-21.5-48-48-48z"/>
+              </svg>
+            </a>
+            <a
+              className={styles.footerFacebookText}
+              href="https://www.facebook.com/profile.php?id=61596716102983"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Follow on Facebook
+            </a>
+          </div>
+          <div className={styles.footerBottom}>
+            <p className={styles.footerResponsible}>
+              <strong>
+                Do not attempt to bet unless gambling is legal in your jurisdiction and you are of legal age. Gamble responsibly.
+              </strong>
+            </p>
+            <p className={styles.footerCopyright}>
+              Copyright © {new Date().getFullYear()} Did Hamza Play. All rights reserved.
+            </p>
+            <SiteFooterNav
+              current="/"
+              className={styles.footerNav}
+              linkClassName={styles.footerNavLink}
+            />
+          </div>
+        </div>
+      </div>
+    </footer>
   );
 }
 
@@ -168,34 +223,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 
-import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "../lib/supabase";
 import { getEventOddsRows } from "../lib/bsd";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
 import { isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
-
-
-const getCachedPlayerPage = unstable_cache(
-  async () => {
-    const { data, error } =
-      await getSupabaseAdmin()
-        .from("player_page")
-        .select("*")
-        .eq("id", 1)
-        .maybeSingle();
-
-    if (error) {
-      throw error;
-    }
-
-    return data;
-  },
-  ["hamza-player-page"],
-  {
-    revalidate: 60,
-    tags: ["hamza-player-page"]
-  }
-);
 
 function dateValue(value: any): string | null {
   if (!value) return null;
@@ -910,16 +941,13 @@ function buildHamzaFacebookShareUrl(
 export async function generateMetadata(): Promise<Metadata> {
   let data: any = null;
   try {
-    data = await getCachedPlayerPage();
+    data = await getCachedHamzaPlayerPage();
   } catch (error) {
     console.error("Hamza social metadata lookup failed:", error);
   }
 
-  const fixture = data?.last_fixture && !isClubFriendlyMatch(data.last_fixture) ? data.last_fixture : null;
-  const latestStatus =
-    fixture?.player_status ??
-    data?.player_status?.latest_match ??
-    null;
+  const fixture = hamzaLastFixture(data);
+  const latestStatus = hamzaLatestStatus(data);
   const appearance = getAppearance(fixture, latestStatus);
   const played = latestStatus?.played === true;
   const home = fixture ? teamName(fixture, "home") : "";
@@ -1022,7 +1050,7 @@ export default async function Home() {
   let data: any = null;
 
   try {
-    data = await getCachedPlayerPage();
+    data = await getCachedHamzaPlayerPage();
   } catch (error) {
     console.error(
       "Player page data lookup failed:",
@@ -1034,17 +1062,18 @@ export default async function Home() {
     return (
       <main className={styles.root}>
         <div className={styles.shell}>
-          <header className={styles.siteHeader}>
-            <h1 className={styles.brandTitle}>DID <span>HAMZA</span> PLAY?</h1>
-          </header>
-          <div className={seoStyles.homeNavWrap}>
-            <SiteNav current="/" />
+          <BrandHero latestPlayed={null} />
+          <div className={styles.pageSections}>
+            <div className={seoStyles.homeNavWrap}>
+              <SiteNav current="/" />
+            </div>
+            <section className={styles.panel}>
+              <h2>Data unavailable</h2>
+              <p className={styles.sectionIntro}>Hamza's match information could not be loaded. Please try again shortly.</p>
+            </section>
+            <PlayerOddsCard fixtureName={null} storedOdds={null} fixtureHint={null} />
+            <HomepageFooter />
           </div>
-          <section className={styles.panel}>
-            <h2>Data unavailable</h2>
-            <p className={styles.sectionIntro}>Hamza's match information could not be loaded. Please try again shortly.</p>
-          </section>
-          <PlayerOddsCard fixtureName={null} storedOdds={null} fixtureHint={null} />
         </div>
       </main>
     );
@@ -1113,10 +1142,7 @@ export default async function Home() {
   const awaitingFullTimeResult = postMatchRefreshState?.active === true &&
     (postMatchRefreshState?.lifecycle_state === "awaiting_final" || !storedLiveFixtureIsFresh);
 
-  const lastFixture =
-    data.last_fixture && !isClubFriendlyMatch(data.last_fixture)
-      ? data.last_fixture
-      : null;
+  const lastFixture = hamzaLastFixture(data);
 
   const storedFixtures =
     Array.isArray(
@@ -1153,20 +1179,14 @@ export default async function Home() {
       .filter((entry) => entry[1].length > 0)
   );
 
-  const latestStatus =
-    lastFixture?.player_status ??
-    data.player_status
-      ?.latest_match ??
-    null;
+  const latestStatus = hamzaLatestStatus(data);
 
   const nextStatus =
     data.player_status
       ?.next_match ??
     null;
 
-  const latestPlayed =
-    latestStatus?.played ===
-    true;
+  const latestPlayed = hamzaLatestPlayedFromData(data);
 
   const facebookShareUrl = buildHamzaFacebookShareUrl(
     getSiteUrl(),
@@ -1409,22 +1429,7 @@ export default async function Home() {
   return (
     <main className={styles.root}>
       <div className={styles.shell}>
-        <header className={styles.siteHeader}>
-          <h1 className={styles.brandTitle}>DID <span>HAMZA</span> PLAY?</h1>
-          <div className={styles.playerHeaderStatus}>
-            <Image
-              className={styles.playerImage}
-              src={latestPlayed ? "/hamza-happy.png" : "/hamza-serious.png"}
-              alt={latestPlayed ? "Happy Hamza Choudhury" : "Serious Hamza Choudhury"}
-              width={126}
-              height={126}
-              preload
-            />
-            <div className={latestPlayed ? styles.answerPillYes : styles.answerPillNo}>
-              {latestPlayed ? "YES" : "NO"}
-            </div>
-          </div>
-        </header>
+        <BrandHero latestPlayed={latestPlayed} />
 
         <div className={styles.pageSections}>
           <div className={seoStyles.homeNavWrap}>
@@ -1977,50 +1982,7 @@ export default async function Home() {
               </div>
             </div>
           </section>
-          <footer className={`${styles.panel} ${styles.footer}`}>
-            <div className={styles.footerLayout}>
-              <div className={styles.footerCopy}>
-                <div className={styles.footerFacebookRow}>
-                  <a
-                    className={styles.footerFacebookIcon}
-                    href="https://www.facebook.com/profile.php?id=61596716102983"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Follow Did Hamza Play on Facebook"
-                    title="Follow on Facebook"
-                  >
-                    <svg width="24" height="24" viewBox="0 0 448 512" aria-hidden="true" focusable="false">
-                      <path fill="#1877F2" d="M400 32H48C21.5 32 0 53.5 0 80v352c0 26.5 21.5 48 48 48h137.3V327.7h-63V256h63v-54.6c0-62.1 37-96.5 93.7-96.5 27.1 0 55.5 4.8 55.5 4.8v61h-31.3c-30.8 0-40.4 19.1-40.4 38.7V256h68.8l-11 71.7h-57.8V480H400c26.5 0 48-21.5 48-48V80c0-26.5-21.5-48-48-48z"/>
-                    </svg>
-                  </a>
-                  <a
-                    className={styles.footerFacebookText}
-                    href="https://www.facebook.com/profile.php?id=61596716102983"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Follow on Facebook
-                  </a>
-                </div>
-              <div className={styles.footerBottom}>
-              <p className={styles.footerResponsible}>
-                <strong>
-                  Do not attempt to bet unless gambling is legal in your jurisdiction and you are of legal age. Gamble responsibly.
-                </strong>
-              </p>
-              <p className={styles.footerCopyright}>
-                Copyright © {new Date().getFullYear()} Did Hamza Play. All rights reserved.
-              </p>
-              <SiteFooterNav
-                current="/"
-                className={styles.footerNav}
-                linkClassName={styles.footerNavLink}
-              />
-            </div>
-              </div>
-            </div>
-
-          </footer>
+          <HomepageFooter />
         </div>
       </div>
     </main>
