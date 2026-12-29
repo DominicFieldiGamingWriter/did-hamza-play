@@ -86,6 +86,36 @@ test("homepage keeps BetWinner affiliate links and does not restore the removed 
   assert.match(source, /url:\s*CANONICAL_HOME_URL/);
 });
 
+test("homepage always shows next-match player odds and drops Asian Handicap and Draw No Bet", () => {
+  const source = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
+  const css = readFileSync(new URL("app/mockup/mockup.module.css", ROOT), "utf8");
+  assert.match(source, /Next-Match Player Odds/);
+  assert.match(source, /Player Specials/);
+  assert.match(source, /Bet on Hamza player markets/);
+  assert.match(source, /Aggregated decimal odds/);
+  assert.match(source, /player_status\?\.player_odds/);
+  assert.match(source, /<PlayerOddsCard/);
+  assert.doesNotMatch(source, /ASIAN HANDICAP/);
+  assert.doesNotMatch(source, /DRAW NO BET/);
+  assert.doesNotMatch(source, /Hidden automatically/);
+  assert.match(css, /\.playerOddsGrid/);
+  assert.match(css, /repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css, /repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css, /#f42a41/);
+  assert.match(css, /tabular-nums/);
+});
+
+test("site footers include page navigation below the copyright without self-linking", () => {
+  const home = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
+  const shell = readFileSync(new URL("app/components/seo-shell.tsx", ROOT), "utf8");
+  const footerNav = readFileSync(new URL("app/components/site-footer-nav.tsx", ROOT), "utf8");
+  const matchPage = readFileSync(new URL("app/matches/[slug]/page.tsx", ROOT), "utf8");
+  assert.match(home, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\. All rights reserved\.[\s\S]*<SiteFooterNav/);
+  assert.match(shell, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\.[\s\S]*<SiteFooterNav/);
+  assert.match(footerNav, /SITE_NAV_LINKS\.filter\(\(link\) => link\.href !== current\)/);
+  assert.match(matchPage, /footerCurrent=\{`\/matches\/\$\{match\.slug\}`\}/);
+});
+
 test("sitemap hub lastmod does not stamp the current request time", () => {
   const source = readFileSync(new URL("app/sitemap.ts", ROOT), "utf8");
   assert.doesNotMatch(source, /new Date\(\)/);

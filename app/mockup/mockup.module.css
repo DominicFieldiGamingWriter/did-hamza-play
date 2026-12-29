@@ -763,6 +763,29 @@
   .footerCopyright,
   .footerCopyright strong { font-size:10px; }
 }
+.footerNav {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 12px;
+  margin-top:8px;
+  max-width:100%;
+}
+.footerNavLink {
+  color:#344054;
+  font-size:12px;
+  font-weight:700;
+  line-height:1.3;
+  text-decoration:none;
+}
+.footerNavLink:hover,
+.footerNavLink:focus-visible {
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+@media (max-width:760px) {
+  .footerNav { gap:6px 10px; }
+  .footerNavLink { font-size:12px; }
+}
 
 
 /* Secondary markets beneath Hamza's next-match availability panel. */
@@ -771,6 +794,9 @@
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:8px;
   margin-top:10px;
+}
+.nextMatchExtraOdds:has(> :only-child) {
+  grid-template-columns:1fr;
 }
 .nextMatchExtraMarket {
   min-width:0;
@@ -822,4 +848,128 @@
 .panelHeading .inlineMatchLink {
   color: inherit;
   font: inherit;
+}
+
+.playerOddsPanel {
+  background:#ffffff;
+  color:#111a29;
+  border:1px solid #dce2eb;
+}
+.playerOddsKicker {
+  color:#f42a41;
+  font-size:11px;
+  line-height:1.3;
+  font-weight:900;
+  letter-spacing:1.6px;
+  text-transform:uppercase;
+}
+.playerOddsPanel .panelHeading {
+  margin-top:6px;
+}
+.playerOddsGrid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  margin-top:18px;
+}
+.playerOddsTile {
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
+  min-height:92px;
+  padding:14px 14px 16px;
+  border:1px solid #dfe4ea;
+  border-radius:14px;
+  background:#f1f5f8;
+  color:inherit;
+  text-decoration:none;
+  cursor:pointer;
+  transition:border-color .15s ease, transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.playerOddsTile span {
+  color:#5b6b80;
+  font-size:12px;
+  line-height:1.3;
+  font-weight:800;
+  overflow-wrap:anywhere;
+}
+.playerOddsTile strong {
+  color:#111a29;
+  font-size:28px;
+  line-height:1;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+}
+.playerOddsTile:hover {
+  background:#e8eef3;
+  border-color:#c5d0dc;
+  transform:translateY(-1px);
+  box-shadow:0 4px 10px rgba(17,26,41,.08);
+}
+.playerOddsTile:focus-visible,
+.playerOddsCta:focus-visible {
+  outline:2px solid #f42a41;
+  outline-offset:2px;
+}
+.playerOddsFooter {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin-top:16px;
+}
+.playerOddsNote {
+  margin:0;
+  color:#8491a3;
+  font-size:12px;
+  line-height:1.4;
+  font-weight:700;
+}
+.playerOddsCta {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  max-width:100%;
+  padding:10px 16px;
+  border:0;
+  border-radius:10px;
+  background:#f42a41;
+  color:#ffffff;
+  font-size:14px;
+  line-height:1.3;
+  font-weight:800;
+  text-align:center;
+  text-decoration:none;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.playerOddsCta:hover {
+  background:#d91f34;
+  color:#ffffff;
+  transform:translateY(-1px);
+  box-shadow:0 4px 10px rgba(244,42,65,.22);
+}
+@media (max-width:760px) {
+  .playerOddsGrid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+  .playerOddsTile {
+    min-height:84px;
+    padding:12px;
+  }
+  .playerOddsTile span { font-size:11px; }
+  .playerOddsTile strong { font-size:24px; }
+  .playerOddsFooter {
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .playerOddsCta {
+    width:100%;
+    white-space:normal;
+  }
 }

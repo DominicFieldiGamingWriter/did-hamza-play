@@ -1,12 +1,15 @@
 import Link from "next/link";
+import SiteFooterNav from "./site-footer-nav";
 import SiteNav from "./site-nav";
 import styles from "../seo.module.css";
 
 export default function SeoShell({
   current,
+  footerCurrent,
   children
 }: {
   current?: string;
+  footerCurrent?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -24,6 +27,11 @@ export default function SeoShell({
         <footer className={styles.footer}>
           <p>Hamza Choudhury appearances, minutes and match stats for club and Bangladesh.</p>
           <p>Copyright © {new Date().getFullYear()} Did Hamza Play.</p>
+          <SiteFooterNav
+            current={footerCurrent ?? current}
+            className={styles.footerNav}
+            linkClassName={styles.footerNavLink}
+          />
         </footer>
       </div>
     </main>

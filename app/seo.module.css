@@ -104,6 +104,25 @@
 }
 .footer p { margin: 10px 0 0; }
 .footer p:first-child { margin-top: 0; }
+.footerNav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+.footerNavLink {
+  color: #344054;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.footerNavLink:hover,
+.footerNavLink:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .homeNavWrap { margin: 0 0 18px; }
 .matchPager {
   display: grid;

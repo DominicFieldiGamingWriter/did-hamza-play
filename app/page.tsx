@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import SelectionStatusCard from "./selection-status-card";
@@ -6,10 +7,12 @@ import styles from "./mockup/mockup.module.css";
 import { groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import type { Metadata } from "next";
+import SiteFooterNav from "./components/site-footer-nav";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
 import { CANONICAL_HOME_URL, DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
 import { buildMatchRecord, isClubFriendlyMatch } from "../lib/match-record";
+import { homepagePlayerOddsSubtitle, homepagePlayerOddsTiles } from "../lib/player-odds-display";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
@@ -53,6 +56,79 @@ function MiniOddsLink({
     >
       {content}
     </a>
+  );
+}
+
+function PlayerOddsAffiliateLink({
+  className,
+  label,
+  children
+}: {
+  className: string;
+  label: string;
+  children: ReactNode;
+}) {
+  if (!ODDS_AFFILIATE_URL) {
+    return (
+      <span className={className} aria-disabled="true">
+        {children}
+      </span>
+    );
+  }
+
+  return (
+    <a
+      className={className}
+      href={ODDS_AFFILIATE_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label}
+    >
+      {children}
+    </a>
+  );
+}
+
+function PlayerOddsCard({
+  fixtureName,
+  storedOdds,
+  fixtureHint
+}: {
+  fixtureName: string | null;
+  storedOdds: unknown;
+  fixtureHint: { match?: string | null; commence_time?: string | null } | null;
+}) {
+  const tiles = homepagePlayerOddsTiles(storedOdds, fixtureHint);
+
+  return (
+    <section className={`${styles.panel} ${styles.playerOddsPanel}`}>
+      <div className={styles.playerOddsKicker}>Player Specials</div>
+      <h2 className={styles.panelHeading}>Next-Match Player Odds</h2>
+      <div className={styles.cardDetail}>{homepagePlayerOddsSubtitle(fixtureName)}</div>
+
+      <div className={styles.playerOddsGrid}>
+        {tiles.map((tile) => (
+          <PlayerOddsAffiliateLink
+            key={tile.key}
+            className={styles.playerOddsTile}
+            label={`Open betting link for ${tile.label} odds`}
+          >
+            <span>{tile.label}</span>
+            <strong>{tile.price}</strong>
+          </PlayerOddsAffiliateLink>
+        ))}
+      </div>
+
+      <div className={styles.playerOddsFooter}>
+        <p className={styles.playerOddsNote}>Aggregated decimal odds</p>
+        <PlayerOddsAffiliateLink
+          className={styles.playerOddsCta}
+          label="Bet on Hamza player markets"
+        >
+          Bet on Hamza player markets →
+        </PlayerOddsAffiliateLink>
+      </div>
+    </section>
   );
 }
 
@@ -700,35 +776,11 @@ function hasAnyBTTS(odds: any): boolean {
   );
 }
 
-function hasAnyDrawNoBet(odds: any): boolean {
-  return (
-    numericPrice(odds?.home) !== null ||
-    numericPrice(odds?.away) !== null
-  );
-}
-
 function hasAnyOverUnder25(odds: any): boolean {
   return (
     numericPrice(odds?.over) !== null ||
     numericPrice(odds?.under) !== null
   );
-}
-
-function hasAnyAsianHandicap(odds: any): boolean {
-  return (
-    numericPrice(odds?.home) !== null ||
-    numericPrice(odds?.away) !== null
-  );
-}
-
-function formatAsianHandicapLabel(side: "home" | "away", odds: any): string {
-  const homeLine = Number(odds?.line);
-  if (!Number.isFinite(homeLine)) return side.toUpperCase();
-
-  const sideLine = side === "home" ? homeLine : -homeLine;
-  const amount = Number(Math.abs(sideLine).toFixed(2)).toString();
-  const sign = sideLine > 0 ? "+" : sideLine < 0 ? "-" : "";
-  return `${side.toUpperCase()} ${sign}${amount}`;
 }
 
 async function getConsensusMatchOdds(fixture: any) {
@@ -994,6 +1046,7 @@ export default async function Home() {
             <h2>Data unavailable</h2>
             <p className={styles.sectionIntro}>Hamza's match information could not be loaded. Please try again shortly.</p>
           </section>
+          <PlayerOddsCard fixtureName={null} storedOdds={null} fixtureHint={null} />
         </div>
       </main>
     );
@@ -1656,69 +1709,35 @@ export default async function Home() {
                 playerName={String(data.player_name ?? "Hamza Choudhury")}
               />
 
-              {(hasAnyBTTS(nextFixtureOdds?.btts) || hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap)) && (
+              {hasAnyBTTS(nextFixtureOdds?.btts) && (
                 <div className={styles.nextMatchExtraOdds}>
-                  {hasAnyBTTS(nextFixtureOdds?.btts) && (
-                    <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>BTTS</div>
-                      <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.btts?.yes) !== null && (
-                          <OddsButton label="YES" price={formatOddsPrice(nextFixtureOdds?.btts?.yes)} />
-                        )}
-                        {numericPrice(nextFixtureOdds?.btts?.no) !== null && (
-                          <OddsButton label="NO" price={formatOddsPrice(nextFixtureOdds?.btts?.no)} />
-                        )}
-                      </div>
+                  <div className={styles.nextMatchExtraMarket}>
+                    <div className={styles.oddsLabel}>BTTS</div>
+                    <div className={styles.oddsGrid}>
+                      {numericPrice(nextFixtureOdds?.btts?.yes) !== null && (
+                        <OddsButton label="YES" price={formatOddsPrice(nextFixtureOdds?.btts?.yes)} />
+                      )}
+                      {numericPrice(nextFixtureOdds?.btts?.no) !== null && (
+                        <OddsButton label="NO" price={formatOddsPrice(nextFixtureOdds?.btts?.no)} />
+                      )}
                     </div>
-                  )}
-
-
-                  {hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap) && (
-                    <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>ASIAN HANDICAP</div>
-                      <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.asianHandicap?.home) !== null && (
-                          <OddsButton label={formatAsianHandicapLabel("home", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.home)} />
-                        )}
-                        {numericPrice(nextFixtureOdds?.asianHandicap?.away) !== null && (
-                          <OddsButton label={formatAsianHandicapLabel("away", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.away)} />
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  </div>
                 </div>
               )}
 
-              {(hasAnyOverUnder25(nextFixtureOdds?.overUnder25) || hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet)) && (
+              {hasAnyOverUnder25(nextFixtureOdds?.overUnder25) && (
                 <div className={styles.nextMatchExtraOdds}>
-                  {hasAnyOverUnder25(nextFixtureOdds?.overUnder25) && (
-                    <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>OVER/UNDER 2.5</div>
-                      <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.overUnder25?.over) !== null && (
-                          <OddsButton label="OVER" price={formatOddsPrice(nextFixtureOdds?.overUnder25?.over)} />
-                        )}
-                        {numericPrice(nextFixtureOdds?.overUnder25?.under) !== null && (
-                          <OddsButton label="UNDER" price={formatOddsPrice(nextFixtureOdds?.overUnder25?.under)} />
-                        )}
-                      </div>
+                  <div className={styles.nextMatchExtraMarket}>
+                    <div className={styles.oddsLabel}>OVER/UNDER 2.5</div>
+                    <div className={styles.oddsGrid}>
+                      {numericPrice(nextFixtureOdds?.overUnder25?.over) !== null && (
+                        <OddsButton label="OVER" price={formatOddsPrice(nextFixtureOdds?.overUnder25?.over)} />
+                      )}
+                      {numericPrice(nextFixtureOdds?.overUnder25?.under) !== null && (
+                        <OddsButton label="UNDER" price={formatOddsPrice(nextFixtureOdds?.overUnder25?.under)} />
+                      )}
                     </div>
-                  )}
-
-
-                  {hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet) && (
-                    <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>DRAW NO BET</div>
-                      <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.drawNoBet?.home) !== null && (
-                          <OddsButton label="HOME" price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.home)} />
-                        )}
-                        {numericPrice(nextFixtureOdds?.drawNoBet?.away) !== null && (
-                          <OddsButton label="AWAY" price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.away)} />
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  </div>
                 </div>
               )}
 
@@ -1739,6 +1758,12 @@ export default async function Home() {
               <p className={styles.sectionIntro}>No upcoming fixture found.</p>
             </section>
           )}
+
+          <PlayerOddsCard
+            fixtureName={next ? fixtureName(next) : null}
+            storedOdds={data.player_status?.player_odds ?? null}
+            fixtureHint={next ? { match: fixtureName(next), commence_time: nextDate } : null}
+          />
 
           <section className={`${styles.panel} ${styles.upcomingFixturesPanel}`}>
             <div className={styles.sectionTop}>
@@ -1988,6 +2013,11 @@ export default async function Home() {
               <p className={styles.footerCopyright}>
                 Copyright © {new Date().getFullYear()} Did Hamza Play. All rights reserved.
               </p>
+              <SiteFooterNav
+                current="/"
+                className={styles.footerNav}
+                linkClassName={styles.footerNavLink}
+              />
             </div>
               </div>
             </div>

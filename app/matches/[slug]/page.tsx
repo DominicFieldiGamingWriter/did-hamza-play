@@ -79,7 +79,7 @@ export default async function MatchPage({ params }: PageProps) {
   const matchUrl = absoluteUrl(`/matches/${match.slug}`);
 
   return (
-    <SeoShell current="/matches">
+    <SeoShell current="/matches" footerCurrent={`/matches/${match.slug}`}>
       <JsonLd
         data={{
           "@context": "https://schema.org",
