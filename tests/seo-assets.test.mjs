@@ -27,6 +27,50 @@ function documentTitleAssignments(source) {
   return titles;
 }
 
+test("apple touch icons are the approved 180x180 Hamza files", () => {
+  const source = readFileSync(new URL("app/apple-icon.png", ROOT));
+  const conventional = readFileSync(new URL("public/apple-touch-icon.png", ROOT));
+  assert.equal(source.equals(conventional), true);
+  assert.equal(source[0], 0x89);
+  assert.equal(source.toString("ascii", 1, 4), "PNG");
+  assert.equal(source.readUInt32BE(16), 180);
+  assert.equal(source.readUInt32BE(20), 180);
+});
+
+function jpegSize(bytes) {
+  let offset = 2;
+  while (offset < bytes.length) {
+    if (bytes[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    const marker = bytes[offset + 1];
+    if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+      return {
+        height: bytes.readUInt16BE(offset + 5),
+        width: bytes.readUInt16BE(offset + 7)
+      };
+    }
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2;
+      continue;
+    }
+    offset += 2 + bytes.readUInt16BE(offset + 2);
+  }
+  return null;
+}
+
+test("Open Graph share card is the single 1200x630 Hamza image", () => {
+  const bytes = readFileSync(new URL("public/og-share.jpg", ROOT));
+  assert.equal(bytes[0], 0xff);
+  assert.equal(bytes[1], 0xd8);
+  assert.deepEqual(jpegSize(bytes), { width: 1200, height: 630 });
+  const site = readFileSync(new URL("lib/site.ts", ROOT), "utf8");
+  assert.match(site, /OG_IMAGE_PATH = "\/og-share.jpg"/);
+  assert.match(site, /OG_IMAGE_WIDTH = 1200/);
+  assert.match(site, /OG_IMAGE_HEIGHT = 630/);
+});
+
 test("app/favicon.ico is a multi-size ICO", () => {
   const bytes = readFileSync(new URL("app/favicon.ico", ROOT));
   assert.equal(bytes[0], 0);

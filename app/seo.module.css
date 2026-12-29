@@ -22,7 +22,14 @@
   color: var(--ink);
 }
 .brand a { color: inherit; text-decoration: none; }
-.brand span { color: var(--accent); }
+.brand span {
+  display: inline-block;
+  background: #ffffff;
+  color: #c81e32;
+  padding: .04em .12em .06em;
+  border-radius: .22em;
+  line-height: 1;
+}
 .nav { display: flex; flex-wrap: wrap; gap: 8px; }
 .navLink, .navLinkActive {
   display: inline-flex;
@@ -152,6 +159,7 @@
 @media (max-width: 760px) {
   .root { padding: 24px 14px 42px; }
   .brand { font-size: clamp(22px, 6.6vw, 31px); letter-spacing: -1.1px; }
+  .brand span { padding: .02em .06em .04em; }
   .statsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scoreline { grid-template-columns: 1fr; text-align: center; }
   .scoreline span:last-child { text-align: center; }

@@ -11,7 +11,14 @@ import SiteFooterNav from "./components/site-footer-nav";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
 import { CANONICAL_HOME_URL, DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
-import { buildMatchRecord, isClubFriendlyMatch } from "../lib/match-record";
+import { buildMatchRecord } from "../lib/match-record";
+import {
+  getCachedHamzaPlayerPage,
+  hamzaLastFixture,
+  hamzaLatestPlayedFromData,
+  hamzaLatestStatus
+} from "../lib/hamza-player-page";
+import BrandHero from "./components/brand-hero";
 import { homepagePlayerOddsSubtitle, homepagePlayerOddsTiles } from "../lib/player-odds-display";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
@@ -168,34 +175,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 
-import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "../lib/supabase";
 import { getEventOddsRows } from "../lib/bsd";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
 import { isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
-
-
-const getCachedPlayerPage = unstable_cache(
-  async () => {
-    const { data, error } =
-      await getSupabaseAdmin()
-        .from("player_page")
-        .select("*")
-        .eq("id", 1)
-        .maybeSingle();
-
-    if (error) {
-      throw error;
-    }
-
-    return data;
-  },
-  ["hamza-player-page"],
-  {
-    revalidate: 60,
-    tags: ["hamza-player-page"]
-  }
-);
 
 function dateValue(value: any): string | null {
   if (!value) return null;
@@ -910,16 +893,13 @@ function buildHamzaFacebookShareUrl(
 export async function generateMetadata(): Promise<Metadata> {
   let data: any = null;
   try {
-    data = await getCachedPlayerPage();
+    data = await getCachedHamzaPlayerPage();
   } catch (error) {
     console.error("Hamza social metadata lookup failed:", error);
   }
 
-  const fixture = data?.last_fixture && !isClubFriendlyMatch(data.last_fixture) ? data.last_fixture : null;
-  const latestStatus =
-    fixture?.player_status ??
-    data?.player_status?.latest_match ??
-    null;
+  const fixture = hamzaLastFixture(data);
+  const latestStatus = hamzaLatestStatus(data);
   const appearance = getAppearance(fixture, latestStatus);
   const played = latestStatus?.played === true;
   const home = fixture ? teamName(fixture, "home") : "";
@@ -1022,7 +1002,7 @@ export default async function Home() {
   let data: any = null;
 
   try {
-    data = await getCachedPlayerPage();
+    data = await getCachedHamzaPlayerPage();
   } catch (error) {
     console.error(
       "Player page data lookup failed:",
@@ -1034,9 +1014,7 @@ export default async function Home() {
     return (
       <main className={styles.root}>
         <div className={styles.shell}>
-          <header className={styles.siteHeader}>
-            <h1 className={styles.brandTitle}>DID <span>HAMZA</span> PLAY?</h1>
-          </header>
+          <BrandHero latestPlayed={null} />
           <div className={seoStyles.homeNavWrap}>
             <SiteNav current="/" />
           </div>
@@ -1113,10 +1091,7 @@ export default async function Home() {
   const awaitingFullTimeResult = postMatchRefreshState?.active === true &&
     (postMatchRefreshState?.lifecycle_state === "awaiting_final" || !storedLiveFixtureIsFresh);
 
-  const lastFixture =
-    data.last_fixture && !isClubFriendlyMatch(data.last_fixture)
-      ? data.last_fixture
-      : null;
+  const lastFixture = hamzaLastFixture(data);
 
   const storedFixtures =
     Array.isArray(
@@ -1153,20 +1128,14 @@ export default async function Home() {
       .filter((entry) => entry[1].length > 0)
   );
 
-  const latestStatus =
-    lastFixture?.player_status ??
-    data.player_status
-      ?.latest_match ??
-    null;
+  const latestStatus = hamzaLatestStatus(data);
 
   const nextStatus =
     data.player_status
       ?.next_match ??
     null;
 
-  const latestPlayed =
-    latestStatus?.played ===
-    true;
+  const latestPlayed = hamzaLatestPlayedFromData(data);
 
   const facebookShareUrl = buildHamzaFacebookShareUrl(
     getSiteUrl(),
@@ -1409,22 +1378,7 @@ export default async function Home() {
   return (
     <main className={styles.root}>
       <div className={styles.shell}>
-        <header className={styles.siteHeader}>
-          <h1 className={styles.brandTitle}>DID <span>HAMZA</span> PLAY?</h1>
-          <div className={styles.playerHeaderStatus}>
-            <Image
-              className={styles.playerImage}
-              src={latestPlayed ? "/hamza-happy.png" : "/hamza-serious.png"}
-              alt={latestPlayed ? "Happy Hamza Choudhury" : "Serious Hamza Choudhury"}
-              width={126}
-              height={126}
-              preload
-            />
-            <div className={latestPlayed ? styles.answerPillYes : styles.answerPillNo}>
-              {latestPlayed ? "YES" : "NO"}
-            </div>
-          </div>
-        </header>
+        <BrandHero latestPlayed={latestPlayed} />
 
         <div className={styles.pageSections}>
           <div className={seoStyles.homeNavWrap}>

@@ -3,6 +3,8 @@ import SeoShell from "../components/seo-shell";
 import { ogImages, SITE_NAME } from "../../lib/site";
 import styles from "../seo.module.css";
 
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: { absolute: "Privacy Policy | Did Hamza Play?" },
   description:
@@ -13,6 +15,10 @@ export const metadata: Metadata = {
     description: "How Did Hamza Play handles analytics and football data.",
     url: "/privacy",
     siteName: SITE_NAME,
+    images: ogImages()
+  },
+  twitter: {
+    card: "summary_large_image",
     images: ogImages()
   }
 };
