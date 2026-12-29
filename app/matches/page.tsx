@@ -58,7 +58,7 @@ export default async function MatchesPage() {
                     {match.homeName} {match.homeScore ?? "—"}–{match.awayScore ?? "—"} {match.awayName}
                   </div>
                   <div className={match.played ? styles.yes : styles.no}>
-                    {match.played ? "Played" : "Did not play"} · {match.appearanceSummary}
+                    {match.appearanceSummary}
                   </div>
                 </Link>
               </li>

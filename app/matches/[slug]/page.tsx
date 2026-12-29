@@ -99,7 +99,7 @@ export default async function MatchPage({ params }: PageProps) {
         <div className={styles.statsGrid}>
           <div className={styles.stat}><span>PLAYED</span><strong>{match.played ? "Yes" : "No"}</strong></div>
           <div className={styles.stat}><span>STARTED</span><strong>{match.started ? "Yes" : "No"}</strong></div>
-          <div className={styles.stat}><span>MINUTES</span><strong>{match.minutes ?? "—"}</strong></div>
+          <div className={styles.stat}><span>MINUTES</span><strong>{match.played ? (match.minutes ?? "minutes not available") : "—"}</strong></div>
           <div className={styles.stat}><span>GOALS</span><strong>{match.goals}</strong></div>
           <div className={styles.stat}><span>ASSISTS</span><strong>{match.assists}</strong></div>
           <div className={styles.stat}><span>CARDS</span><strong>{match.yellowCards + match.redCards || "—"}</strong></div>

@@ -66,7 +66,10 @@ export type MatchRecord = {
   matchCards: MatchCard[];
   summary: string;
   hasAppearanceData: boolean;
+  archiveVersion?: number;
 };
+
+export const MATCH_ARCHIVE_VERSION = 2;
 
 const FINAL_STATUSES = new Set([
   "finished",
@@ -256,6 +259,75 @@ function isRedCard(incident: any): boolean {
   return signal.includes("red") || signal.includes("second");
 }
 
+export function matchLengthMinutes(fixture: any): number {
+  const status = String(fixture?.status ?? fixture?.time?.status ?? fixture?.event_status ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  if (["afterextratime", "aet", "afterpenalties", "ap", "penaltyshootout"].includes(status)) {
+    return 120;
+  }
+  return 90;
+}
+
+export function deriveMinutesFromAppearance(options: {
+  played: boolean;
+  started: boolean;
+  subbedOnMinute: number | null;
+  subbedOffMinute: number | null;
+  sentOffMinute: number | null;
+  matchLength: number;
+  statsMinutes: number | null;
+}): number | null {
+  if (!options.played) return null;
+  if (options.statsMinutes !== null) return options.statsMinutes;
+
+  const endCandidates = [options.subbedOffMinute, options.sentOffMinute, options.matchLength]
+    .filter((value): value is number => value !== null && Number.isFinite(value));
+  const endMinute = endCandidates.length > 0 ? Math.min(...endCandidates) : options.matchLength;
+
+  if (options.started) return endMinute;
+  if (options.subbedOnMinute !== null) return Math.max(0, endMinute - options.subbedOnMinute);
+  return null;
+}
+
+export function formatAppearanceLabel(record: {
+  played: boolean;
+  started: boolean;
+  minutes: number | null;
+  subbedOnMinute: number | null;
+  subbedOffMinute: number | null;
+  appearanceSummary?: string;
+}): string {
+  const minutesText = record.minutes !== null ? `${record.minutes} mins` : "minutes not available";
+  if (!record.played) {
+    if (/not in the squad/i.test(record.appearanceSummary ?? "")) return "Not in the squad";
+    return "Unused substitute";
+  }
+  if (record.started && record.subbedOffMinute !== null) {
+    return `Started, subbed off · ${minutesText}`;
+  }
+  if (record.started) return `Started · ${minutesText}`;
+  if (record.subbedOnMinute !== null) return `Came off the bench · ${minutesText}`;
+  return `Played · ${minutesText}`;
+}
+
+function sentOffMinuteForPlayer(playerId: number, playerName: string, incidents: any[]): number | null {
+  for (const incident of incidents) {
+    if (!isCardIncident(incident) || !isRedCard(incident)) continue;
+    const belongs = incidentBelongsToPlayer(
+      playerId,
+      playerName,
+      incident?.player_id ?? incident?.player?.id,
+      incident?.player_name ?? incident?.player?.name
+    );
+    if (!belongs) continue;
+    const minute = numericMinute(incident?.minute);
+    if (minute !== null) return minute;
+  }
+  return null;
+}
+
 function isCardIncident(incident: any): boolean {
   const type = incidentType(incident);
   return type.includes("card") || Boolean(incident?.card_type);
@@ -382,13 +454,32 @@ function appearanceFromStoredFixture(fixture: any): {
   const played = status?.played === true || appearance?.played === true;
   const summary = String(appearance?.summary ?? status?.summary ?? "").trim();
   if (!summary && status?.played !== true && status?.played !== false) return null;
+  const started = appearance?.started === true;
+  const subbedOnMinute = numericMinute(appearance?.subbed_on_minute ?? appearance?.subbedOnMinute);
+  const subbedOffMinute = numericMinute(appearance?.subbed_off_minute ?? appearance?.subbedOffMinute);
+  const minutes = deriveMinutesFromAppearance({
+    played,
+    started,
+    subbedOnMinute,
+    subbedOffMinute,
+    sentOffMinute: null,
+    matchLength: matchLengthMinutes(fixture),
+    statsMinutes: numericMinute(appearance?.minutes)
+  });
   return {
     played,
-    started: appearance?.started === true,
-    minutes: numericMinute(appearance?.minutes),
-    subbedOnMinute: numericMinute(appearance?.subbed_on_minute ?? appearance?.subbedOnMinute),
-    subbedOffMinute: numericMinute(appearance?.subbed_off_minute ?? appearance?.subbedOffMinute),
-    appearanceSummary: summary || (played ? "Played." : "Did not play."),
+    started,
+    minutes,
+    subbedOnMinute,
+    subbedOffMinute,
+    appearanceSummary: formatAppearanceLabel({
+      played,
+      started,
+      minutes,
+      subbedOnMinute,
+      subbedOffMinute,
+      appearanceSummary: summary
+    }),
     hasAppearanceData: true
   };
 }
@@ -440,29 +531,35 @@ export function appearanceFromMatchData(options: {
   const played = started || Boolean(subbedOn) || (minutes !== null && minutes > 0);
   const hasLineup = Boolean(options.lineups ?? options.fixture?.lineup_data);
   const hasAppearanceData = hasLineup || minutes !== null || Boolean(subbedOn) || Boolean(subbedOff) || incidents.length > 0;
-
-  let appearanceSummary = "Did not play.";
-  if (played && started && subbedOff) {
-    appearanceSummary = `Started. Sub out. Played ${minutes ?? numericMinute(subbedOff.minute) ?? "several"} mins.`;
-  } else if (played && started) {
-    appearanceSummary = minutes !== null ? `Started. Played ${minutes} mins.` : "Started. Played.";
-  } else if (played && subbedOn) {
-    appearanceSummary = minutes !== null ? `Didn't start. Sub in. Played ${minutes} mins.` : "Didn't start. Sub in.";
-  } else if (played) {
-    appearanceSummary = minutes !== null ? `Played ${minutes} mins.` : "Played.";
-  } else if (lineupRole === "substitute") {
-    appearanceSummary = "Didn't start. Didn't come on.";
-  } else if (hasLineup) {
-    appearanceSummary = "Not in the squad.";
-  }
+  const subbedOnMinute = numericMinute(subbedOn?.minute);
+  const subbedOffMinute = numericMinute(subbedOff?.minute);
+  const sentOffMinute = sentOffMinuteForPlayer(options.playerId, playerName, incidents);
+  const derivedMinutes = deriveMinutesFromAppearance({
+    played,
+    started,
+    subbedOnMinute,
+    subbedOffMinute,
+    sentOffMinute,
+    matchLength: matchLengthMinutes(options.fixture),
+    statsMinutes: minutes
+  });
+  const unused = !played && lineupRole === "substitute";
+  const omitted = !played && hasLineup && lineupRole !== "substitute";
 
   return {
     played,
     started,
-    minutes: played ? minutes : null,
-    subbedOnMinute: numericMinute(subbedOn?.minute),
-    subbedOffMinute: numericMinute(subbedOff?.minute),
-    appearanceSummary,
+    minutes: derivedMinutes,
+    subbedOnMinute,
+    subbedOffMinute,
+    appearanceSummary: formatAppearanceLabel({
+      played,
+      started,
+      minutes: derivedMinutes,
+      subbedOnMinute,
+      subbedOffMinute,
+      appearanceSummary: omitted ? "Not in the squad" : unused ? "Unused substitute" : undefined
+    }),
     hasAppearanceData
   };
 }
@@ -523,7 +620,9 @@ export function buildMatchSummary(record: Omit<MatchRecord, "summary" | "slug"> 
       : `Hamza Choudhury came on as a substitute${record.minutes !== null ? ` and played ${record.minutes} minutes` : ""}`
     : /not in the squad/i.test(record.appearanceSummary)
       ? "Hamza Choudhury was not in the squad"
-      : "Hamza Choudhury did not play";
+      : /unused substitute/i.test(record.appearanceSummary)
+        ? "Hamza Choudhury was an unused substitute"
+        : "Hamza Choudhury did not play";
   const extras = [
     record.goals > 0 ? `${record.goals} goal${record.goals === 1 ? "" : "s"}` : null,
     record.assists > 0 ? `${record.assists} assist${record.assists === 1 ? "" : "s"}` : null,
@@ -630,10 +729,33 @@ export function buildMatchRecord(options: {
   const record: MatchRecord = {
     ...base,
     slug: matchSlug({ ...base, fixtureId }),
-    summary: ""
+    summary: "",
+    archiveVersion: MATCH_ARCHIVE_VERSION
   };
   record.summary = buildMatchSummary(record);
   return hasEnoughMatchData(record) ? record : null;
+}
+
+export function normalizeMatchRecord(record: MatchRecord): MatchRecord {
+  const minutes = record.played
+    ? deriveMinutesFromAppearance({
+        played: record.played,
+        started: record.started,
+        subbedOnMinute: record.subbedOnMinute,
+        subbedOffMinute: record.subbedOffMinute,
+        sentOffMinute: null,
+        matchLength: 90,
+        statsMinutes: record.minutes
+      })
+    : null;
+  const next = {
+    ...record,
+    minutes: record.played ? (record.minutes ?? minutes) : null,
+    archiveVersion: record.archiveVersion
+  };
+  next.appearanceSummary = formatAppearanceLabel(next);
+  next.summary = buildMatchSummary(next);
+  return next;
 }
 
 export function parseStoredMatchRecord(value: any): MatchRecord | null {
@@ -642,10 +764,10 @@ export function parseStoredMatchRecord(value: any): MatchRecord | null {
   if (!record.slug && record.kickoffAt && record.homeName && record.awayName && record.fixtureId) {
     record.slug = matchSlug(record);
   }
-  if (!record.summary && hasEnoughMatchData({ ...record, summary: record.summary || "pending" })) {
-    record.summary = buildMatchSummary(record);
+  if (!hasEnoughMatchData({ ...record, summary: record.summary || "pending", appearanceSummary: record.appearanceSummary || "pending" })) {
+    return null;
   }
-  return hasEnoughMatchData(record) ? record : null;
+  return normalizeMatchRecord(record);
 }
 
 export type SeasonStats = {
@@ -690,7 +812,7 @@ export function buildSeasonStats(matches: MatchRecord[], now = new Date()): Seas
       else stats.clubAppearances += 1;
     }
     if (match.started) stats.starts += 1;
-    if (!match.played && /didn't come on|unused/i.test(match.appearanceSummary)) stats.unusedBench += 1;
+    if (!match.played && /didn't come on|unused substitute/i.test(match.appearanceSummary)) stats.unusedBench += 1;
     if (!match.played && /not in the squad/i.test(match.appearanceSummary)) stats.missedSquad += 1;
     stats.minutes += match.minutes ?? 0;
     stats.goals += match.goals;
