@@ -89,8 +89,11 @@ test("homepage keeps BetWinner affiliate links and does not restore the removed 
 test("homepage always shows next-match player odds and drops Asian Handicap and Draw No Bet", () => {
   const source = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
   const css = readFileSync(new URL("app/mockup/mockup.module.css", ROOT), "utf8");
-  assert.match(source, /Next-Match Player Odds/);
-  assert.match(source, /Player Specials/);
+  assert.match(source, /Next Match – Player Specials/);
+  assert.doesNotMatch(source, /Next-Match Player Odds/);
+  assert.doesNotMatch(source, /playerOddsKicker/);
+  assert.doesNotMatch(css, /\.playerOddsKicker/);
+  assert.match(source, /homepagePlayerOddsSubtitle\(fixtureName\)/);
   assert.match(source, /Bet on Hamza player markets/);
   assert.doesNotMatch(source, /Aggregated decimal odds/);
   assert.doesNotMatch(css, /\.playerOddsNote/);
