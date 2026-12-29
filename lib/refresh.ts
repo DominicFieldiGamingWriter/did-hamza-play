@@ -21,6 +21,7 @@ import { isNewConfirmedFixture } from "./facebook-post";
 import { publishHamzaFacebookMatchResult } from "./facebook";
 import { extractConfirmedStartingXI } from "./confirmed-starting-xi";
 import { syncMatchArchiveFromRefresh } from "./match-archive";
+import { HAMZA_PROPLINE_TARGET, refreshStoredPlayerOdds } from "./propline-odds";
 
 function responseArray(
   data: any
@@ -3486,6 +3487,14 @@ export async function refreshPlayerPage(
     ? { fixture_id: lifecycleFixtureId, kickoff_at: lifecycleFixtureKickoff, state: lifecycleState,
         provider_status: normaliseFixtureStatus(lifecycleFixture), updated_at: monitorNow }
     : previousLifecycle;
+  const nextClubFixture =
+    mergedUpcoming.find((fixture) => fixture?.tracked_team_type === "club") ??
+    nextFixture;
+  const playerOdds = await refreshStoredPlayerOdds({
+    target: HAMZA_PROPLINE_TARGET,
+    previous: existingPlayerStatus.player_odds ?? null,
+    preferredFixture: nextClubFixture
+  });
   const fullRefreshAt = new Date().toISOString();
   const payload = {
     last_full_refresh_at: fullRefreshAt,
@@ -3571,7 +3580,10 @@ export async function refreshPlayerPage(
         nationalTeamEventDiagnostics,
 
       match_archive:
-        Array.isArray(existingPlayerStatus.match_archive) ? existingPlayerStatus.match_archive : []
+        Array.isArray(existingPlayerStatus.match_archive) ? existingPlayerStatus.match_archive : [],
+
+      player_odds:
+        playerOdds
     },
 
     updated_at:

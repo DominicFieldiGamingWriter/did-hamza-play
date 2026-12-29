@@ -13,6 +13,7 @@ import { isCancelledFixture, isFinalFixture, isLiveFixture } from "./fixture-lif
 import { applyTroyFixtureOverride } from "./troy-fixture-overrides";
 import { maybePublishTroyFacebookMatchResult } from "./troy-facebook";
 import { withBsdUsageContext, trackBsdRefreshRun } from "./bsd-usage";
+import { TROY_PROPLINE_TARGET, refreshStoredPlayerOdds } from "./propline-odds";
 
 const TROY_PLAYER_ID = 5487;
 const TROY_PLAYER_NAME = "Troy Parrott";
@@ -350,11 +351,19 @@ export async function runTroyRefresh() {
         ? oldPlayerStatus.next_match
         : baseAvailability;
 
+      const nextClubFixture = nextFixtures.find((fixture) => fixture?.tracked_team_type === "club") ?? nextFixture;
+      const playerOdds = await refreshStoredPlayerOdds({
+        target: TROY_PROPLINE_TARGET,
+        previous: oldPlayerStatus.player_odds ?? null,
+        preferredFixture: nextClubFixture
+      });
+
       const playerStatus = {
         ...oldPlayerStatus,
         latest_match: latestStatus?.status ?? null,
         next_match: nextStatus,
         live_match: liveStatus?.status ?? null,
+        player_odds: playerOdds,
         refreshed_at: new Date().toISOString()
       };
 
