@@ -340,11 +340,13 @@ async function listSeasonCandidates(options: {
       const kickoff = kickoffOf(fixture);
       if (!id || !kickoff) continue;
       if (Date.parse(kickoff) < seasonStart) continue;
-      if (teamType === "club" && isClubFriendlyMatch({ ...fixture, tracked_team_type: "club" })) continue;
+      const competition = teamType === "club" ? await competitionNameForFixture(fixture) : "";
+      const classified = { ...fixture, competition: competition || fixture?.competition, tracked_team_type: teamType };
+      if (teamType === "club" && isClubFriendlyMatch(classified)) continue;
       const key = `${id}:${kickoff}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      candidates.push({ fixture, teamType });
+      candidates.push({ fixture: classified, teamType });
     }
   }
 
@@ -403,6 +405,7 @@ export async function backfillSeasonMatchArchive(options: {
   let storedThisRun = 0;
   let skippedNoData = 0;
   const skipped: SeasonBackfillResult["skipped"] = [];
+  const excludedFriendlyKeys = new Set<string>();
   let rateLimited = false;
   let retryAt: string | null = null;
 
@@ -411,8 +414,19 @@ export async function backfillSeasonMatchArchive(options: {
     const fixtureId = fixtureIdOf(item.fixture);
     const kickoffAt = kickoffOf(item.fixture);
     try {
+      if (item.teamType === "club" && isClubFriendlyMatch(item.fixture)) {
+        if (fixtureId && kickoffAt) excludedFriendlyKeys.add(`${fixtureId}:${kickoffAt}`);
+        skipped.push({ fixtureId, kickoffAt, reason: "club_friendly" });
+        continue;
+      }
       const record = await enrichFinishedFixture(item.fixture, playerId, playerName, item.teamType);
       if (!record) {
+        const competition = await competitionNameForFixture(item.fixture);
+        if (item.teamType === "club" && isClubFriendlyMatch({ ...item.fixture, competition })) {
+          if (fixtureId && kickoffAt) excludedFriendlyKeys.add(`${fixtureId}:${kickoffAt}`);
+          skipped.push({ fixtureId, kickoffAt, reason: "club_friendly" });
+          continue;
+        }
         skippedNoData += 1;
         skipped.push({ fixtureId, kickoffAt, reason: "no_appearance_data" });
         continue;
@@ -440,10 +454,12 @@ export async function backfillSeasonMatchArchive(options: {
     }
   }
 
-  const remaining = listed.candidates.filter(({ fixture }) => {
+  const remaining = listed.candidates.filter(({ fixture, teamType }) => {
     const id = fixtureIdOf(fixture);
     const kickoff = kickoffOf(fixture);
     if (!id || !kickoff) return false;
+    if (teamType === "club" && isClubFriendlyMatch(fixture)) return false;
+    if (excludedFriendlyKeys.has(`${id}:${kickoff}`)) return false;
     return needsRefresh(storedByKey.get(`${id}:${kickoff}`));
   }).length;
 
