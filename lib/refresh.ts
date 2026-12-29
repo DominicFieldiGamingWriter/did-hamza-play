@@ -3568,7 +3568,10 @@ export async function refreshPlayerPage(
             }
           : cachedNationalTeamReference,
       national_team_lookup:
-        nationalTeamEventDiagnostics
+        nationalTeamEventDiagnostics,
+
+      match_archive:
+        Array.isArray(existingPlayerStatus.match_archive) ? existingPlayerStatus.match_archive : []
     },
 
     updated_at:

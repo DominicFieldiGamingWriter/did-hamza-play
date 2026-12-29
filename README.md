@@ -84,7 +84,16 @@ npm run dev
 
 Run the SQL schema and the applicable migrations in `supabase/` against your Supabase project.
 
-Indexable match pages read `public.player_match_archive`. Apply `supabase/migrations/20261229161000_create_player_match_archive.sql` before expecting `/matches/[slug]` history to fill in. After that table exists, the next successful `/api/refresh` stores the latest completed match and backfills a small batch of recent fixtures.
+Indexable match pages read the season archive. If `public.player_match_archive` exists, that table is used. If the migration has not been applied, the same records are stored on the existing `player_page.player_status.match_archive` JSON field, so no dashboard SQL is required.
+
+After deploy, run the secured backfill until `remaining` is 0:
+
+```bash
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" \
+  "https://www.didhamzaplay.com/api/match-archive-backfill"
+```
+
+The route uses the production `CRON_SECRET`, `SUPABASE_*` and `BSD_API_KEY` values, pauses between BSD requests, and can be called again if a run stops early because of the time budget or rate limit.
 
 ## Triggering a refresh
 
