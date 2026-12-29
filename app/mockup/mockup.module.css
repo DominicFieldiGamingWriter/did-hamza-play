@@ -461,6 +461,14 @@
   }
 }
 
+@media (max-width: 480px) {
+  .scoreline { gap: 4px; }
+  .prominentTeams .team,
+  .prominentTeams .teamRight {
+    font-size: clamp(16px, 4.1vw, 20px);
+  }
+}
+
 /* Dark treatment for the player biography panel. */
 .bioPanel {
   background:#111a29;
