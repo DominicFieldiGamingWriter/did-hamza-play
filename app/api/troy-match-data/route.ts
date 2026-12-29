@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getEventOdds, getEventPlayerRating, getLeagueById } from "../../../lib/bsd";
+import { withBsdUsageContext } from "../../../lib/bsd-usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,17 +30,20 @@ export async function GET(request: Request) {
   }
 
   try {
-    const [odds, rating, league] = await Promise.all([
-      hasEvent ? getEventOdds(eventId) : Promise.resolve(null),
-      hasEvent && hasPlayer ? getEventPlayerRating(eventId, playerId) : Promise.resolve(null),
-      hasLeague ? getLeagueById(leagueId) : Promise.resolve(null)
-    ]);
-    return NextResponse.json({
-      ok: true,
-      odds: odds ?? null,
-      rating: rating ?? null,
-      league: league ?? null
-    }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
+    const data = await withBsdUsageContext(
+      { job_type: "troy_match_data", site: "troy" },
+      async () => {
+        const [odds, rating, league] = await Promise.all([
+          hasEvent ? getEventOdds(eventId) : Promise.resolve(null),
+          hasEvent && hasPlayer ? getEventPlayerRating(eventId, playerId) : Promise.resolve(null),
+          hasLeague ? getLeagueById(leagueId) : Promise.resolve(null)
+        ]);
+        return { odds: odds ?? null, rating: rating ?? null, league: league ?? null };
+      }
+    );
+    return NextResponse.json({ ok: true, ...data }, {
+      headers: { "Cache-Control": "private, no-store, max-age=0" }
+    });
   } catch (error) {
     console.error("Troy match-data proxy failed:", error);
     return NextResponse.json({
