@@ -702,6 +702,20 @@ function hasAnyDrawNoBet(odds: any): boolean {
   );
 }
 
+function hasAnyOverUnder25(odds: any): boolean {
+  return (
+    numericPrice(odds?.over) !== null ||
+    numericPrice(odds?.under) !== null
+  );
+}
+
+function hasAnyCleanSheet(odds: any): boolean {
+  return (
+    hasAnyBTTS(odds?.cleanSheetHome) ||
+    hasAnyBTTS(odds?.cleanSheetAway)
+  );
+}
+
 async function getConsensusMatchOdds(fixture: any) {
   const fixtureId = Number(fixture?.id ?? fixture?.event_id);
 
@@ -1614,6 +1628,59 @@ export default async function Home() {
                         )}
                         {numericPrice(nextFixtureOdds?.drawNoBet?.away) !== null && (
                           <OddsButton label="AWAY" price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.away)} />
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(hasAnyOverUnder25(nextFixtureOdds?.overUnder25) || hasAnyCleanSheet(nextFixtureOdds)) && (
+                <div className={styles.nextMatchExtraOdds}>
+                  {hasAnyOverUnder25(nextFixtureOdds?.overUnder25) && (
+                    <div className={styles.nextMatchExtraMarket}>
+                      <div className={styles.oddsLabel}>OVER/UNDER 2.5</div>
+                      <div className={styles.oddsGrid}>
+                        {numericPrice(nextFixtureOdds?.overUnder25?.over) !== null && (
+                          <OddsButton label="OVER" price={formatOddsPrice(nextFixtureOdds?.overUnder25?.over)} />
+                        )}
+                        {numericPrice(nextFixtureOdds?.overUnder25?.under) !== null && (
+                          <OddsButton label="UNDER" price={formatOddsPrice(nextFixtureOdds?.overUnder25?.under)} />
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {hasAnyCleanSheet(nextFixtureOdds) && (
+                    <div className={styles.nextMatchExtraMarket}>
+                      <div className={styles.oddsLabel}>CLEAN SHEET</div>
+                      <div className={styles.nextMatchCleanSheetGroups}>
+                        {hasAnyBTTS(nextFixtureOdds?.cleanSheetHome) && (
+                          <div className={styles.nextMatchCleanSheetSide}>
+                            <span className={styles.nextMatchCleanSheetTeam}>HOME</span>
+                            <div className={styles.oddsGrid}>
+                              {numericPrice(nextFixtureOdds?.cleanSheetHome?.yes) !== null && (
+                                <OddsButton label="YES" price={formatOddsPrice(nextFixtureOdds?.cleanSheetHome?.yes)} />
+                              )}
+                              {numericPrice(nextFixtureOdds?.cleanSheetHome?.no) !== null && (
+                                <OddsButton label="NO" price={formatOddsPrice(nextFixtureOdds?.cleanSheetHome?.no)} />
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {hasAnyBTTS(nextFixtureOdds?.cleanSheetAway) && (
+                          <div className={styles.nextMatchCleanSheetSide}>
+                            <span className={styles.nextMatchCleanSheetTeam}>AWAY</span>
+                            <div className={styles.oddsGrid}>
+                              {numericPrice(nextFixtureOdds?.cleanSheetAway?.yes) !== null && (
+                                <OddsButton label="YES" price={formatOddsPrice(nextFixtureOdds?.cleanSheetAway?.yes)} />
+                              )}
+                              {numericPrice(nextFixtureOdds?.cleanSheetAway?.no) !== null && (
+                                <OddsButton label="NO" price={formatOddsPrice(nextFixtureOdds?.cleanSheetAway?.no)} />
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
                     </div>

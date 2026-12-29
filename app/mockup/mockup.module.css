@@ -773,8 +773,9 @@
 }
 .nextMatchExtraMarket .oddsLabel {
   margin:0 0 7px;
-  color:#8290a4;
+  color:#000;
   font-size:9px;
+  font-weight:800;
   line-height:1.2;
   letter-spacing:1px;
 }
@@ -799,4 +800,30 @@
   .nextMatchExtraMarket .oddsGrid { gap:5px; }
   .nextMatchExtraMarket .odd { padding:7px 6px; }
   .nextMatchExtraMarket .odd strong { font-size:14px; }
+}
+
+
+/* Clean-sheet odds are listed separately for the home and away teams. */
+.nextMatchCleanSheetGroups {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.nextMatchCleanSheetSide {
+  display:grid;
+  grid-template-columns:32px minmax(0,1fr);
+  align-items:center;
+  gap:6px;
+}
+.nextMatchCleanSheetTeam {
+  min-width:0;
+  color:#56667d;
+  font-size:8px;
+  font-weight:800;
+  line-height:1.1;
+  letter-spacing:.4px;
+}
+.nextMatchCleanSheetSide .oddsGrid {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
 }

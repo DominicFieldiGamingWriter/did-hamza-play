@@ -2,6 +2,9 @@ export type ConsensusFootballOdds = {
   oneXTwo: { home: number | null; draw: number | null; away: number | null };
   btts: { yes: number | null; no: number | null };
   drawNoBet: { home: number | null; away: number | null };
+  overUnder25: { over: number | null; under: number | null };
+  cleanSheetHome: { yes: number | null; no: number | null };
+  cleanSheetAway: { yes: number | null; no: number | null };
   updatedAt: string | null;
 };
 
@@ -57,7 +60,8 @@ function isFullTimePreMatchRow(row: any): boolean {
 function pricesForMarket<T extends string>(
   rows: any[],
   market: string,
-  outcomeGroups: Record<T, string[]>
+  outcomeGroups: Record<T, string[]>,
+  expectedLine?: number
 ): Record<T, number | null> {
   const prices = {} as Record<T, number | null>;
   const keys = Object.keys(outcomeGroups) as T[];
@@ -66,6 +70,14 @@ function pricesForMarket<T extends string>(
 
   for (const row of rows) {
     if (normaliseToken(row?.market) !== normaliseToken(market)) continue;
+
+    if (expectedLine !== undefined) {
+      const rawLine = row?.line ?? row?.market_line;
+      if (rawLine !== null && rawLine !== undefined && String(rawLine).trim() !== "") {
+        const line = Number(rawLine);
+        if (!Number.isFinite(line) || Math.abs(line - expectedLine) > 0.0001) continue;
+      }
+    }
 
     const outcome = normaliseToken(row?.outcome);
     const key = keys.find(candidate =>
@@ -99,6 +111,18 @@ export function parseConsensusFootballOdds(payload: any): ConsensusFootballOdds 
     home: ["HOME", "1"],
     away: ["AWAY", "2"]
   });
+  const overUnder25 = pricesForMarket(consensusRows, "over_under_25", {
+    over: ["over"],
+    under: ["under"]
+  }, 2.5);
+  const cleanSheetHome = pricesForMarket(consensusRows, "clean_sheet_home", {
+    yes: ["yes"],
+    no: ["no"]
+  });
+  const cleanSheetAway = pricesForMarket(consensusRows, "clean_sheet_away", {
+    yes: ["yes"],
+    no: ["no"]
+  });
 
   const timestamps = consensusRows
     .map(row => typeof row?.updated_at === "string" ? row.updated_at : null)
@@ -109,6 +133,9 @@ export function parseConsensusFootballOdds(payload: any): ConsensusFootballOdds 
     oneXTwo,
     btts,
     drawNoBet,
+    overUnder25,
+    cleanSheetHome,
+    cleanSheetAway,
     updatedAt: timestamps[0] ?? null
   };
 }
