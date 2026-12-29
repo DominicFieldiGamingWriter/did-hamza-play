@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getEventOdds, getEventPlayerRating, getLeagueById } from "../../../../lib/bsd";
+import { getEventOdds, getEventPlayerRating, getLeagueById } from "../../../lib/bsd";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
