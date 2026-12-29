@@ -348,7 +348,7 @@ function fixtureTimes(
         {formatBangladeshTime(
           fixture
         )}{" "}
-        (Bangladesh)
+        (BAN)
       </span>
     </div>
   );
@@ -1792,7 +1792,7 @@ export default async function Home() {
                     }`} key={fixture.id ?? fixture.event_id}>
                       <div className={styles.fixtureDate}>
                         <span className={styles.fixtureDateLabel}>{date ? formatDate(date) : ""}</span>
-                        {date ? <span className={styles.fixtureKickoff}>{formatBangladeshTime(fixture)} Bangladesh</span> : null}
+                        {date ? <span className={styles.fixtureKickoff}>{formatBangladeshTime(fixture)} BAN</span> : null}
                         {competition ? <span className={styles.fixtureCompetition}>{competition}</span> : null}
                       </div>
                       <div className={styles.fixtureTeams}>
