@@ -13,6 +13,7 @@ import {
   currentSeasonStart,
   fixtureIdOf,
   kickoffOf,
+  MATCH_ARCHIVE_VERSION,
   parseStoredMatchRecord,
   uniqueMatches,
   type MatchRecord
@@ -356,11 +357,14 @@ export async function backfillSeasonMatchArchive(options: {
   }
 
   const listed = await listSeasonCandidates({ teamId, nationalTeam });
-  const existingKeys = new Set(stored.map((match) => `${match.fixtureId}:${match.kickoffAt}`));
+  const storedByKey = new Map(stored.map((match) => [`${match.fixtureId}:${match.kickoffAt}`, match]));
+  const needsRefresh = (record: MatchRecord | undefined) =>
+    !record || record.archiveVersion !== MATCH_ARCHIVE_VERSION || (record.played && record.minutes == null);
   const pending = listed.candidates.filter(({ fixture }) => {
     const id = fixtureIdOf(fixture);
     const kickoff = kickoffOf(fixture);
-    return Boolean(id && kickoff && !existingKeys.has(`${id}:${kickoff}`));
+    if (!id || !kickoff) return false;
+    return needsRefresh(storedByKey.get(`${id}:${kickoff}`));
   });
 
   let storedThisRun = 0;
@@ -385,8 +389,8 @@ export async function backfillSeasonMatchArchive(options: {
         skipped.push({ fixtureId, kickoffAt, reason: "store_failed" });
         continue;
       }
-      stored = uniqueMatches([record, ...stored]);
-      existingKeys.add(`${record.fixtureId}:${record.kickoffAt}`);
+      stored = uniqueMatches([record, ...stored.filter((match) => `${match.fixtureId}:${match.kickoffAt}` !== `${record.fixtureId}:${record.kickoffAt}`)]);
+      storedByKey.set(`${record.fixtureId}:${record.kickoffAt}`, record);
       storedThisRun += 1;
       await sleep(REQUEST_GAP_MS);
     } catch (error) {
@@ -406,7 +410,8 @@ export async function backfillSeasonMatchArchive(options: {
   const remaining = listed.candidates.filter(({ fixture }) => {
     const id = fixtureIdOf(fixture);
     const kickoff = kickoffOf(fixture);
-    return Boolean(id && kickoff && !existingKeys.has(`${id}:${kickoff}`));
+    if (!id || !kickoff) return false;
+    return needsRefresh(storedByKey.get(`${id}:${kickoff}`));
   }).length;
 
   return {

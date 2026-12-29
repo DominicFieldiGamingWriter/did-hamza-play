@@ -111,7 +111,7 @@ test("unused substitutes and players left out of the squad still get match recor
   });
   assert.ok(unused);
   assert.equal(unused.played, false);
-  assert.match(unused.appearanceSummary, /Didn't come on|Did not play/);
+  assert.equal(unused.appearanceSummary, "Unused substitute");
 
   const omitted = buildMatchRecord({
     fixture: {
@@ -138,7 +138,74 @@ test("unused substitutes and players left out of the squad still get match recor
   });
   assert.ok(omitted);
   assert.equal(omitted.played, false);
-  assert.equal(omitted.appearanceSummary, "Not in the squad.");
+  assert.equal(omitted.appearanceSummary, "Not in the squad");
+});
+
+test("derives full-match minutes when a starter is not substituted", () => {
+  const record = buildMatchRecord({
+    fixture: {
+      id: 214198,
+      status: "finished",
+      kickoff_at: "2026-12-04T20:00:00.000Z",
+      home: { name: "Sheffield United" },
+      away: { name: "West Ham United" },
+      home_score: 1,
+      away_score: 1,
+      league_name: "Championship"
+    },
+    playerId: 6135,
+    playerName: "Hamza Choudhury",
+    lineups: {
+      lineups: [
+        {
+          starting_xi: [{ player: { id: 6135 }, is_starter: true }],
+          substitutes: [{ player: { id: 9 } }]
+        }
+      ]
+    },
+    incidents: []
+  });
+  assert.ok(record);
+  assert.equal(record.minutes, 90);
+  assert.equal(record.appearanceSummary, "Started · 90 mins");
+});
+
+test("derives substitute minutes from the entry minute", () => {
+  const record = buildMatchRecord({
+    fixture: {
+      id: 214199,
+      status: "finished",
+      kickoff_at: "2026-12-12T15:00:00.000Z",
+      home: { name: "Sheffield United" },
+      away: { name: "Burnley" },
+      home_score: 3,
+      away_score: 0
+    },
+    playerId: 6135,
+    playerName: "Hamza Choudhury",
+    lineups: {
+      lineups: [
+        {
+          starting_xi: [{ player: { id: 1 } }],
+          substitutes: [{ player: { id: 6135 }, is_substitute: true }]
+        }
+      ]
+    },
+    incidents: [
+      {
+        type: "substitution",
+        minute: 72,
+        player_in_id: 6135,
+        player_in_name: "Hamza Choudhury",
+        player_out_id: 1,
+        player_out_name: "Other Player"
+      }
+    ]
+  });
+  assert.ok(record);
+  assert.equal(record.played, true);
+  assert.equal(record.minutes, 18);
+  assert.equal(record.appearanceSummary, "Came off the bench · 18 mins");
 });
 
 test("match slugs stay unique and readable", () => {
