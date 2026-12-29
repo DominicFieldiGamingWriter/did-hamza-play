@@ -1,19 +1,19 @@
 import Link from "next/link";
 import styles from "../seo.module.css";
 
-const LINKS = [
+export const SITE_NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/matches", label: "Matches" },
   { href: "/stats", label: "Season stats" },
   { href: "/faq", label: "FAQ" },
   { href: "/about", label: "About Hamza" },
   { href: "/privacy", label: "Privacy" }
-];
+] as const;
 
 export default function SiteNav({ current }: { current?: string }) {
   return (
     <nav className={styles.nav} aria-label="Site">
-      {LINKS.map((link) => (
+      {SITE_NAV_LINKS.map((link) => (
         <Link
           key={link.href}
           href={link.href}
