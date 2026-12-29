@@ -85,6 +85,62 @@ test("season stats count appearances and minutes from stored matches", () => {
   assert.equal(stats.minutes, 90);
 });
 
+test("unused substitutes and players left out of the squad still get match records", () => {
+  const unused = buildMatchRecord({
+    fixture: {
+      id: 214200,
+      status: "finished",
+      kickoff_at: "2026-12-18T20:00:00.000Z",
+      home: { name: "West Bromwich Albion" },
+      away: { name: "Sheffield United" },
+      home_score: 2,
+      away_score: 0,
+      league_name: "Championship"
+    },
+    playerId: 6135,
+    playerName: "Hamza Choudhury",
+    lineups: {
+      lineups: [
+        {
+          starting_xi: [{ player: { id: 1 } }],
+          substitutes: [{ player: { id: 6135 }, is_substitute: true }]
+        }
+      ]
+    },
+    incidents: []
+  });
+  assert.ok(unused);
+  assert.equal(unused.played, false);
+  assert.match(unused.appearanceSummary, /Didn't come on|Did not play/);
+
+  const omitted = buildMatchRecord({
+    fixture: {
+      id: 214201,
+      status: "finished",
+      kickoff_at: "2026-08-15T14:00:00.000Z",
+      home: { name: "Sheffield United" },
+      away: { name: "Birmingham City" },
+      home_score: 0,
+      away_score: 0,
+      league_name: "Championship"
+    },
+    playerId: 6135,
+    playerName: "Hamza Choudhury",
+    lineups: {
+      lineups: [
+        {
+          starting_xi: [{ player: { id: 22 } }],
+          substitutes: [{ player: { id: 23 } }]
+        }
+      ]
+    },
+    incidents: []
+  });
+  assert.ok(omitted);
+  assert.equal(omitted.played, false);
+  assert.equal(omitted.appearanceSummary, "Not in the squad.");
+});
+
 test("match slugs stay unique and readable", () => {
   assert.equal(
     matchSlug({

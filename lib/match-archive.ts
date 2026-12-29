@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { BsdApiCircuitOpenError } from "./bsd-circuit-breaker";
 import {
   getFinishedTeamFixtures,
   getFinishedTeamFixturesByName,
@@ -20,7 +21,8 @@ import { PLAYER_NAME } from "./site";
 import { getSupabaseAdmin } from "./supabase";
 
 const ARCHIVE_TABLE = "player_match_archive";
-const BACKFILL_LIMIT = 6;
+const REQUEST_GAP_MS = 250;
+const DEFAULT_BACKFILL_BUDGET_MS = 50_000;
 
 type PageSnapshot = {
   player_id?: number | null;
@@ -31,6 +33,21 @@ type PageSnapshot = {
   player_status?: any;
 };
 
+export type SeasonBackfillResult = {
+  storage: "table" | "player_status";
+  listedClub: number;
+  listedNational: number;
+  seasonCandidates: number;
+  alreadyStored: number;
+  storedThisRun: number;
+  skippedNoData: number;
+  remaining: number;
+  matches: Array<{ slug: string; kickoffAt: string; homeName: string; awayName: string; played: boolean; appearanceSummary: string }>;
+  skipped: Array<{ fixtureId: number; kickoffAt: string | null; reason: string }>;
+  rateLimited: boolean;
+  retryAt: string | null;
+};
+
 function missingRelation(error: any): boolean {
   const message = String(error?.message ?? error ?? "");
   return /player_match_archive|schema cache|does not exist|Could not find the table/i.test(message);
@@ -38,6 +55,17 @@ function missingRelation(error: any): boolean {
 
 function hasSupabaseConfig(): boolean {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function archiveFromPlayerStatus(playerStatus: any): MatchRecord[] {
+  const rows = Array.isArray(playerStatus?.match_archive) ? playerStatus.match_archive : [];
+  return rows
+    .map((row: any) => parseStoredMatchRecord(row))
+    .filter((record: MatchRecord | null): record is MatchRecord => Boolean(record));
 }
 
 async function readPlayerPage(): Promise<PageSnapshot | null> {
@@ -56,14 +84,26 @@ async function readPlayerPage(): Promise<PageSnapshot | null> {
   }
 }
 
-async function readArchiveRows(): Promise<MatchRecord[]> {
+async function tableAvailable(): Promise<boolean> {
+  if (!hasSupabaseConfig()) return false;
+  const { error } = await getSupabaseAdmin()
+    .from(ARCHIVE_TABLE)
+    .select("fixture_id")
+    .limit(1);
+  if (!error) return true;
+  if (missingRelation(error)) return false;
+  console.error("Match archive table probe failed:", error);
+  return false;
+}
+
+async function readTableRows(): Promise<MatchRecord[]> {
   if (!hasSupabaseConfig()) return [];
   try {
     const { data, error } = await getSupabaseAdmin()
       .from(ARCHIVE_TABLE)
       .select("record")
       .order("kickoff_at", { ascending: false })
-      .limit(80);
+      .limit(120);
     if (error) {
       if (missingRelation(error)) return [];
       throw error;
@@ -79,9 +119,31 @@ async function readArchiveRows(): Promise<MatchRecord[]> {
   }
 }
 
-async function upsertMatchRecord(record: MatchRecord): Promise<boolean> {
+async function writePlayerStatusArchive(records: MatchRecord[]): Promise<boolean> {
+  const page = await readPlayerPage();
+  if (!page) return false;
+  const playerStatus = page.player_status && typeof page.player_status === "object" ? page.player_status : {};
+  const { error } = await getSupabaseAdmin()
+    .from("player_page")
+    .update({
+      player_status: {
+        ...playerStatus,
+        match_archive: uniqueMatches(records)
+      }
+    })
+    .eq("id", 1);
+  if (error) {
+    console.error("Match archive player_status write failed:", error);
+    return false;
+  }
+  return true;
+}
+
+async function upsertMatchRecord(record: MatchRecord, existing: MatchRecord[]): Promise<boolean> {
   if (!hasSupabaseConfig()) return false;
-  try {
+  const merged = uniqueMatches([record, ...existing]);
+
+  if (await tableAvailable()) {
     const { error } = await getSupabaseAdmin()
       .from(ARCHIVE_TABLE)
       .upsert(
@@ -94,17 +156,17 @@ async function upsertMatchRecord(record: MatchRecord): Promise<boolean> {
         },
         { onConflict: "fixture_id,kickoff_at" }
       );
-    if (error) {
-      if (missingRelation(error)) return false;
-      throw error;
+    if (!error) {
+      await writePlayerStatusArchive(merged);
+      return true;
     }
-    return true;
-  } catch (error) {
     if (!missingRelation(error)) {
       console.error("Match archive upsert failed:", error);
+      return false;
     }
-    return false;
   }
+
+  return writePlayerStatusArchive(merged);
 }
 
 async function competitionNameForFixture(fixture: any): Promise<string> {
@@ -139,10 +201,17 @@ async function recordFromLastFixture(page: PageSnapshot | null): Promise<MatchRe
   });
 }
 
+async function readStoredMatches(): Promise<MatchRecord[]> {
+  const page = await readPlayerPage();
+  const tableRows = await readTableRows();
+  const statusRows = archiveFromPlayerStatus(page?.player_status);
+  return uniqueMatches([...tableRows, ...statusRows]);
+}
+
 const getCachedPublishedMatches = unstable_cache(
   async () => {
     const page = await readPlayerPage();
-    const archived = await readArchiveRows();
+    const archived = await readStoredMatches();
     const latest = await recordFromLastFixture(page);
     return uniqueMatches(latest ? [latest, ...archived] : archived);
   },
@@ -174,12 +243,23 @@ async function enrichFinishedFixture(
 ): Promise<MatchRecord | null> {
   const fixtureId = fixtureIdOf(fixture);
   if (!fixtureId) return null;
-  const [lineups, playerStats, incidents, competition] = await Promise.all([
-    getLineups(fixtureId).catch(() => null),
-    getFixturePlayerStats(fixtureId).catch(() => null),
-    getFixtureIncidents(fixtureId).catch(() => []),
-    competitionNameForFixture(fixture)
-  ]);
+
+  const lineups = await getLineups(fixtureId).catch((error) => {
+    if (error instanceof BsdApiCircuitOpenError) throw error;
+    return null;
+  });
+  await sleep(REQUEST_GAP_MS);
+  const playerStats = await getFixturePlayerStats(fixtureId).catch((error) => {
+    if (error instanceof BsdApiCircuitOpenError) throw error;
+    return null;
+  });
+  await sleep(REQUEST_GAP_MS);
+  const incidents = await getFixtureIncidents(fixtureId).catch((error) => {
+    if (error instanceof BsdApiCircuitOpenError) throw error;
+    return [];
+  });
+  const competition = await competitionNameForFixture(fixture);
+
   return buildMatchRecord({
     fixture: {
       ...fixture,
@@ -194,6 +274,170 @@ async function enrichFinishedFixture(
   });
 }
 
+async function listSeasonCandidates(options: {
+  teamId: number;
+  nationalTeam?: { id?: number | null; name?: string | null } | null;
+}): Promise<{
+  club: any[];
+  national: any[];
+  candidates: Array<{ fixture: any; teamType: "club" | "national" }>;
+}> {
+  const seasonStart = currentSeasonStart().getTime();
+  let club: any[] = [];
+  let national: any[] = [];
+
+  if (options.teamId > 0) {
+    club = await getFinishedTeamFixtures(options.teamId);
+  }
+
+  const nationalName = String(options.nationalTeam?.name ?? "Bangladesh").trim();
+  try {
+    national = options.nationalTeam?.id
+      ? await getFinishedTeamFixtures(Number(options.nationalTeam.id))
+      : await getFinishedTeamFixturesByName(nationalName || "Bangladesh");
+  } catch (error) {
+    if (error instanceof BsdApiCircuitOpenError) throw error;
+    console.error("National match archive listing failed:", error);
+  }
+
+  const seen = new Set<string>();
+  const candidates: Array<{ fixture: any; teamType: "club" | "national" }> = [];
+  for (const [teamType, fixtures] of [["club", club], ["national", national]] as const) {
+    for (const fixture of fixtures) {
+      const id = fixtureIdOf(fixture);
+      const kickoff = kickoffOf(fixture);
+      if (!id || !kickoff) continue;
+      if (Date.parse(kickoff) < seasonStart) continue;
+      const key = `${id}:${kickoff}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      candidates.push({ fixture, teamType });
+    }
+  }
+
+  candidates.sort((a, b) => Date.parse(kickoffOf(b.fixture) ?? "") - Date.parse(kickoffOf(a.fixture) ?? ""));
+  return { club, national, candidates };
+}
+
+export async function getMatchArchiveStatus() {
+  const page = await readPlayerPage();
+  const stored = await readStoredMatches();
+  const latest = await recordFromLastFixture(page);
+  const published = uniqueMatches(latest ? [latest, ...stored] : stored);
+  return {
+    storage: (await tableAvailable()) ? "table" as const : "player_status" as const,
+    stored: stored.length,
+    published: published.length,
+    slugs: published.map((match) => match.slug)
+  };
+}
+
+export async function backfillSeasonMatchArchive(options: {
+  budgetMs?: number;
+} = {}): Promise<SeasonBackfillResult> {
+  const startedAt = Date.now();
+  const budgetMs = options.budgetMs ?? DEFAULT_BACKFILL_BUDGET_MS;
+  const page = await readPlayerPage();
+  if (!page) {
+    throw new Error("Player page snapshot is unavailable.");
+  }
+
+  const playerId = Number(page.player_id) || 6135;
+  const playerName = String(page.player_name ?? PLAYER_NAME);
+  const teamId = Number(page.team_id) || 0;
+  const nationalTeam = page.player_status?.national_team_reference ?? { name: "Bangladesh" };
+  const storage = (await tableAvailable()) ? "table" as const : "player_status" as const;
+
+  let stored = await readStoredMatches();
+  const latest = await recordFromLastFixture(page);
+  if (latest) {
+    await upsertMatchRecord(latest, stored);
+    stored = uniqueMatches([latest, ...stored]);
+  }
+
+  const listed = await listSeasonCandidates({ teamId, nationalTeam });
+  const existingKeys = new Set(stored.map((match) => `${match.fixtureId}:${match.kickoffAt}`));
+  const pending = listed.candidates.filter(({ fixture }) => {
+    const id = fixtureIdOf(fixture);
+    const kickoff = kickoffOf(fixture);
+    return Boolean(id && kickoff && !existingKeys.has(`${id}:${kickoff}`));
+  });
+
+  let storedThisRun = 0;
+  let skippedNoData = 0;
+  const skipped: SeasonBackfillResult["skipped"] = [];
+  let rateLimited = false;
+  let retryAt: string | null = null;
+
+  for (const item of pending) {
+    if (Date.now() - startedAt > budgetMs) break;
+    const fixtureId = fixtureIdOf(item.fixture);
+    const kickoffAt = kickoffOf(item.fixture);
+    try {
+      const record = await enrichFinishedFixture(item.fixture, playerId, playerName, item.teamType);
+      if (!record) {
+        skippedNoData += 1;
+        skipped.push({ fixtureId, kickoffAt, reason: "no_appearance_data" });
+        continue;
+      }
+      const saved = await upsertMatchRecord(record, stored);
+      if (!saved) {
+        skipped.push({ fixtureId, kickoffAt, reason: "store_failed" });
+        continue;
+      }
+      stored = uniqueMatches([record, ...stored]);
+      existingKeys.add(`${record.fixtureId}:${record.kickoffAt}`);
+      storedThisRun += 1;
+      await sleep(REQUEST_GAP_MS);
+    } catch (error) {
+      if (error instanceof BsdApiCircuitOpenError) {
+        rateLimited = true;
+        retryAt = error.retryAt;
+        break;
+      }
+      skipped.push({
+        fixtureId,
+        kickoffAt,
+        reason: error instanceof Error ? error.message.slice(0, 180) : "backfill_failed"
+      });
+    }
+  }
+
+  const remaining = listed.candidates.filter(({ fixture }) => {
+    const id = fixtureIdOf(fixture);
+    const kickoff = kickoffOf(fixture);
+    return Boolean(id && kickoff && !existingKeys.has(`${id}:${kickoff}`));
+  }).length;
+
+  return {
+    storage,
+    listedClub: listed.club.filter((fixture) => {
+      const kickoff = kickoffOf(fixture);
+      return Boolean(kickoff && Date.parse(kickoff) >= currentSeasonStart().getTime());
+    }).length,
+    listedNational: listed.national.filter((fixture) => {
+      const kickoff = kickoffOf(fixture);
+      return Boolean(kickoff && Date.parse(kickoff) >= currentSeasonStart().getTime());
+    }).length,
+    seasonCandidates: listed.candidates.length,
+    alreadyStored: listed.candidates.length - pending.length,
+    storedThisRun,
+    skippedNoData,
+    remaining,
+    matches: stored.map((match) => ({
+      slug: match.slug,
+      kickoffAt: match.kickoffAt,
+      homeName: match.homeName,
+      awayName: match.awayName,
+      played: match.played,
+      appearanceSummary: match.appearanceSummary
+    })),
+    skipped,
+    rateLimited,
+    retryAt
+  };
+}
+
 export async function syncMatchArchiveFromRefresh(options: {
   lastFixture: any;
   playerId: number;
@@ -202,72 +446,23 @@ export async function syncMatchArchiveFromRefresh(options: {
   teamName: string;
   nationalTeam?: { id?: number | null; name?: string | null } | null;
 }): Promise<{ stored: number; backfilled: number }> {
-  let stored = 0;
-  let backfilled = 0;
-  const playerId = Number(options.playerId) || 6135;
-  const playerName = options.playerName || PLAYER_NAME;
-
   const latest = buildMatchRecord({
     fixture: {
       ...options.lastFixture,
       tracked_team_name: options.lastFixture?.tracked_team_name ?? options.teamName
     },
-    playerId,
-    playerName,
+    playerId: Number(options.playerId) || 6135,
+    playerName: options.playerName || PLAYER_NAME,
     incidents: Array.isArray(options.lastFixture?.incidents) ? options.lastFixture.incidents : []
   });
-  if (latest && (await upsertMatchRecord(latest))) stored += 1;
-
-  const existing = await readArchiveRows();
-  const existingKeys = new Set(existing.map((match) => `${match.fixtureId}:${match.kickoffAt}`));
-  if (latest) existingKeys.add(`${latest.fixtureId}:${latest.kickoffAt}`);
-
-  const seasonStart = currentSeasonStart().getTime();
-  const candidates: Array<{ fixture: any; teamType: "club" | "national" }> = [];
+  const existing = await readStoredMatches();
+  if (latest) await upsertMatchRecord(latest, existing);
 
   try {
-    if (options.teamId > 0) {
-      const clubFinished = await getFinishedTeamFixtures(options.teamId);
-      for (const fixture of clubFinished) {
-        candidates.push({ fixture, teamType: "club" });
-      }
-    }
+    const result = await backfillSeasonMatchArchive({ budgetMs: 20_000 });
+    return { stored: result.matches.length, backfilled: result.storedThisRun };
   } catch (error) {
-    console.error("Club match archive listing failed:", error);
+    console.error("Season match archive refresh backfill failed:", error);
+    return { stored: existing.length + (latest ? 1 : 0), backfilled: 0 };
   }
-
-  const nationalName = String(options.nationalTeam?.name ?? "Bangladesh").trim();
-  try {
-    const nationalFinished = options.nationalTeam?.id
-      ? await getFinishedTeamFixtures(Number(options.nationalTeam.id))
-      : await getFinishedTeamFixturesByName(nationalName);
-    for (const fixture of nationalFinished) {
-      candidates.push({ fixture, teamType: "national" });
-    }
-  } catch (error) {
-    console.error("National match archive listing failed:", error);
-  }
-
-  const pending = candidates.filter(({ fixture }) => {
-    const id = fixtureIdOf(fixture);
-    const kickoff = kickoffOf(fixture);
-    if (!id || !kickoff) return false;
-    if (Date.parse(kickoff) < seasonStart) return false;
-    return !existingKeys.has(`${id}:${kickoff}`);
-  });
-
-  for (const item of pending.slice(0, BACKFILL_LIMIT)) {
-    try {
-      const record = await enrichFinishedFixture(item.fixture, playerId, playerName, item.teamType);
-      if (!record) continue;
-      if (await upsertMatchRecord(record)) {
-        backfilled += 1;
-        existingKeys.add(`${record.fixtureId}:${record.kickoffAt}`);
-      }
-    } catch (error) {
-      console.error("Match archive backfill failed:", error);
-    }
-  }
-
-  return { stored: stored + backfilled, backfilled };
 }
