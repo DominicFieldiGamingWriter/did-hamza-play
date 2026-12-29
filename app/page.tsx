@@ -1613,7 +1613,7 @@ export default async function Home() {
                 playerName={String(data.player_name ?? "Hamza Choudhury")}
               />
 
-              {(hasAnyBTTS(nextFixtureOdds?.btts) || hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet)) && (
+              {(hasAnyBTTS(nextFixtureOdds?.btts) || hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap)) && (
                 <div className={styles.nextMatchExtraOdds}>
                   {hasAnyBTTS(nextFixtureOdds?.btts) && (
                     <div className={styles.nextMatchExtraMarket}>
@@ -1629,15 +1629,16 @@ export default async function Home() {
                     </div>
                   )}
 
-                  {hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet) && (
+
+                  {hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap) && (
                     <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>DRAW NO BET</div>
+                      <div className={styles.oddsLabel}>ASIAN HANDICAP</div>
                       <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.drawNoBet?.home) !== null && (
-                          <OddsButton label="HOME" price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.home)} />
+                        {numericPrice(nextFixtureOdds?.asianHandicap?.home) !== null && (
+                          <OddsButton label={formatAsianHandicapLabel("home", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.home)} />
                         )}
-                        {numericPrice(nextFixtureOdds?.drawNoBet?.away) !== null && (
-                          <OddsButton label="AWAY" price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.away)} />
+                        {numericPrice(nextFixtureOdds?.asianHandicap?.away) !== null && (
+                          <OddsButton label={formatAsianHandicapLabel("away", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.away)} />
                         )}
                       </div>
                     </div>
@@ -1645,7 +1646,7 @@ export default async function Home() {
                 </div>
               )}
 
-              {(hasAnyOverUnder25(nextFixtureOdds?.overUnder25) || hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap)) && (
+              {(hasAnyOverUnder25(nextFixtureOdds?.overUnder25) || hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet)) && (
                 <div className={styles.nextMatchExtraOdds}>
                   {hasAnyOverUnder25(nextFixtureOdds?.overUnder25) && (
                     <div className={styles.nextMatchExtraMarket}>
@@ -1661,15 +1662,16 @@ export default async function Home() {
                     </div>
                   )}
 
-                  {hasAnyAsianHandicap(nextFixtureOdds?.asianHandicap) && (
+
+                  {hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet) && (
                     <div className={styles.nextMatchExtraMarket}>
-                      <div className={styles.oddsLabel}>ASIAN HANDICAP</div>
+                      <div className={styles.oddsLabel}>DRAW NO BET</div>
                       <div className={styles.oddsGrid}>
-                        {numericPrice(nextFixtureOdds?.asianHandicap?.home) !== null && (
-                          <OddsButton label={formatAsianHandicapLabel("home", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.home)} />
+                        {numericPrice(nextFixtureOdds?.drawNoBet?.home) !== null && (
+                          <OddsButton label="HOME" price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.home)} />
                         )}
-                        {numericPrice(nextFixtureOdds?.asianHandicap?.away) !== null && (
-                          <OddsButton label={formatAsianHandicapLabel("away", nextFixtureOdds?.asianHandicap)} price={formatOddsPrice(nextFixtureOdds?.asianHandicap?.away)} />
+                        {numericPrice(nextFixtureOdds?.drawNoBet?.away) !== null && (
+                          <OddsButton label="AWAY" price={formatOddsPrice(nextFixtureOdds?.drawNoBet?.away)} />
                         )}
                       </div>
                     </div>
