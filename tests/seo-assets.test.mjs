@@ -60,3 +60,66 @@ test("homepage document title stays the short static question", () => {
   const source = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
   assert.match(source, /title:\s*\{\s*absolute:\s*"Did Hamza Choudhury play\?"\s*\}/);
 });
+
+test("hub page titles stay unchanged", () => {
+  const expected = {
+    "app/matches/page.tsx": "Hamza Choudhury Matches & Results | Did Hamza Play?",
+    "app/stats/page.tsx": "Hamza Choudhury Stats & Minutes | Did Hamza Play?",
+    "app/faq/page.tsx": "Hamza Choudhury FAQ | Did Hamza Play?",
+    "app/about/page.tsx": "About Hamza Choudhury | Did Hamza Play?",
+    "app/privacy/page.tsx": "Privacy Policy | Did Hamza Play?"
+  };
+  for (const [file, title] of Object.entries(expected)) {
+    const source = readFileSync(new URL(file, ROOT), "utf8");
+    assert.match(source, new RegExp(`title:\\s*\\{\\s*absolute:\\s*"${title.replace(/[?]/g, "\\?")}"\\s*\\}`));
+  }
+});
+
+test("homepage keeps BetWinner affiliate links and does not restore the removed match CTA", () => {
+  const source = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
+  assert.match(source, /https:\/\/bw-prm\.com\/ipl-2026-lite\/\?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra/);
+  assert.doesNotMatch(source, /Open the permanent page for this match/);
+  assert.match(source, /\/matches\/\$\{latestMatchPage\.slug\}/);
+  assert.match(source, /Recent form/);
+  assert.match(source, /Dhaka time/);
+  assert.doesNotMatch(source, / BST/);
+  assert.match(source, /url:\s*CANONICAL_HOME_URL/);
+});
+
+test("sitemap hub lastmod does not stamp the current request time", () => {
+  const source = readFileSync(new URL("app/sitemap.ts", ROOT), "utf8");
+  assert.doesNotMatch(source, /new Date\(\)/);
+  assert.match(source, /STATIC_PAGE_LAST_MODIFIED/);
+  assert.match(source, /getPlayerPageFreshness/);
+});
+
+test("match pages expose breadcrumbs, previous next links, and descriptive headings", () => {
+  const source = readFileSync(new URL("app/matches/[slug]/page.tsx", ROOT), "utf8");
+  assert.match(source, /BreadcrumbList/);
+  assert.match(source, /Previous match/);
+  assert.match(source, /Next match/);
+  assert.match(source, /matchPageHeading/);
+});
+
+test("404 pages keep only noindex and do not canonicalise to the homepage", () => {
+  const source = readFileSync(new URL("app/not-found.tsx", ROOT), "utf8");
+  const layout = readFileSync(new URL("app/layout.tsx", ROOT), "utf8");
+  assert.match(source, /index:\s*false/);
+  assert.doesNotMatch(source, /index,\s*follow/);
+  assert.match(source, /canonical:\s*null/);
+  assert.doesNotMatch(layout, /canonical:\s*"\/"/);
+});
+
+test("visitor-facing lineup copy no longer exposes the raw BSD diagnostic", () => {
+  const files = [
+    "lib/status.ts",
+    "lib/lineup-copy.ts",
+    "app/api/lineup-status/route.ts",
+    "app/selection-status-card.tsx"
+  ];
+  for (const file of files) {
+    const source = readFileSync(new URL(file, ROOT), "utf8");
+    assert.doesNotMatch(source, /BSD marked the lineup confirmed/);
+    assert.match(source, /Waiting for the official line-up\.|WAITING_FOR_OFFICIAL_LINEUP/);
+  }
+});

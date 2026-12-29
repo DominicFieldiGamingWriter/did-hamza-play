@@ -6,6 +6,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
 import { isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
 import { extractConfirmedStartingXI } from "../lib/confirmed-starting-xi";
+import { visitorLineupReason, WAITING_FOR_OFFICIAL_LINEUP } from "../lib/lineup-copy";
 import styles from "./mockup/mockup.module.css";
 
 type SelectionStatus = {
@@ -386,8 +387,8 @@ export default function SelectionStatusCard({
       </div>
       <p className={styles.sectionIntro}>
         {["confirmed_start", "confirmed_bench", "confirmed_not_in_squad"].includes(String(status.status ?? status.type ?? "")) && !confirmedXI
-          ? "Lineup data is incomplete or stale. Waiting for the official team sheet."
-          : status.reason ?? "The provider has not confirmed the starting XI yet. This page will update automatically."}
+          ? WAITING_FOR_OFFICIAL_LINEUP
+          : visitorLineupReason(status.reason ?? "The provider has not confirmed the starting XI yet. This page will update automatically.")}
       </p>
     </div>
   );

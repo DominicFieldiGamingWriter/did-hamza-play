@@ -1,4 +1,7 @@
 import { hasVerifiedConfirmedTeamSheet } from "./confirmed-starting-xi";
+import { WAITING_FOR_OFFICIAL_LINEUP } from "./lineup-copy";
+
+export { visitorLineupReason, WAITING_FOR_OFFICIAL_LINEUP } from "./lineup-copy";
 
 export type PlayerStatus = {
   played: boolean;
@@ -261,7 +264,7 @@ export function resolveTeamSheetStatus(
     const reason = rawStatus === "predicted"
       ? "Only predicted team news is available. Waiting for the official starting XI."
       : rawStatus === "confirmed"
-        ? "BSD marked the lineup confirmed, but the team sheet failed completeness or freshness checks. Waiting for a complete official team sheet."
+        ? WAITING_FOR_OFFICIAL_LINEUP
         : "The feed has not provided a verified, complete starting XI yet. This page will keep checking.";
     return pendingTeamSheet(reason);
   }

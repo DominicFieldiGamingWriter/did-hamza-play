@@ -5,9 +5,14 @@ import {
   buildSeasonStats,
   hasEnoughMatchData,
   isClubFriendlyMatch,
-  matchSlug
+  matchPageHeading,
+  matchScoreline,
+  matchSlug,
+  neighboringMatches,
+  relatedMatches
 } from "../lib/match-record.ts";
 import { getSiteUrl } from "../lib/site.ts";
+import { visitorLineupReason, WAITING_FOR_OFFICIAL_LINEUP } from "../lib/lineup-copy.ts";
 
 const lastFixture = {
   id: 214246,
@@ -254,4 +259,62 @@ test("match slugs stay unique and readable", () => {
     }),
     "2026-12-26-sheffield-united-vs-middlesbrough-214246"
   );
+});
+
+test("match page headings include the scoreline", () => {
+  const record = buildMatchRecord({
+    fixture: lastFixture,
+    playerId: 6135,
+    playerName: "Hamza Choudhury"
+  });
+  assert.ok(record);
+  assert.equal(matchScoreline(record), "Sheffield United 1–0 Middlesbrough");
+  assert.equal(
+    matchPageHeading(record),
+    "Did Hamza Choudhury play? Sheffield United 1–0 Middlesbrough"
+  );
+});
+
+test("previous and next match links follow kickoff order", () => {
+  const newer = buildMatchRecord({ fixture: lastFixture, playerId: 6135 });
+  const older = buildMatchRecord({
+    fixture: {
+      ...lastFixture,
+      id: 214236,
+      kickoff_at: "2026-12-18T20:00:00.000Z",
+      home: { name: "West Bromwich Albion" },
+      away: { name: "Sheffield United" },
+      home_score: 2,
+      away_score: 0
+    },
+    playerId: 6135
+  });
+  const oldest = buildMatchRecord({
+    fixture: {
+      ...lastFixture,
+      id: 214222,
+      kickoff_at: "2026-12-12T15:00:00.000Z",
+      home: { name: "Sheffield United" },
+      away: { name: "Burnley" },
+      home_score: 3,
+      away_score: 0
+    },
+    playerId: 6135
+  });
+  assert.ok(newer && older && oldest);
+  const neighbors = neighboringMatches([newer, older, oldest], older.slug);
+  assert.equal(neighbors.previous?.slug, oldest.slug);
+  assert.equal(neighbors.next?.slug, newer.slug);
+  const related = relatedMatches([newer, older, oldest], older.slug ? older : newer, 3);
+  assert.equal(related.some((match) => match.slug === older.slug), false);
+});
+
+test("visitor lineup copy hides raw BSD diagnostic text", () => {
+  assert.equal(
+    visitorLineupReason(
+      "BSD marked the lineup confirmed, but the team sheet failed completeness or freshness checks. Waiting for a complete official team sheet."
+    ),
+    WAITING_FOR_OFFICIAL_LINEUP
+  );
+  assert.equal(WAITING_FOR_OFFICIAL_LINEUP, "Waiting for the official line-up.");
 });

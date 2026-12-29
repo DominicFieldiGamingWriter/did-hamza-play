@@ -105,6 +105,31 @@
 .footer p { margin: 10px 0 0; }
 .footer p:first-child { margin-top: 0; }
 .homeNavWrap { margin: 0 0 18px; }
+.matchPager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e7ebf0;
+}
+.matchPager a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #006a4e;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.matchPager a:last-child { text-align: right; }
+.matchPager span { color: #18283d; font-size: 14px; font-weight: 800; }
+.relatedMatches { margin-top: 22px; }
+.relatedMatches h2 { margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .matchPager { grid-template-columns: 1fr; }
+  .matchPager a:last-child { text-align: left; }
+}
 @media (max-width: 760px) {
   .root { padding: 24px 14px 42px; }
   .brand { font-size: clamp(22px, 6.6vw, 31px); letter-spacing: -1.1px; }
