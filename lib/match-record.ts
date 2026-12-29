@@ -909,10 +909,72 @@ export function sortMatchesNewestFirst(matches: MatchRecord[]): MatchRecord[] {
   return [...matches].sort((a, b) => Date.parse(b.kickoffAt) - Date.parse(a.kickoffAt));
 }
 
+export function matchRecordKey(record: Pick<MatchRecord, "fixtureId" | "kickoffAt">): string {
+  return `${record.fixtureId}:${record.kickoffAt}`;
+}
+
 export function uniqueMatches(matches: MatchRecord[]): MatchRecord[] {
   const byKey = new Map<string, MatchRecord>();
   for (const match of matches) {
-    byKey.set(`${match.fixtureId}:${match.kickoffAt}`, match);
+    byKey.set(matchRecordKey(match), match);
   }
   return sortMatchesNewestFirst([...byKey.values()]);
+}
+
+export function replaceMatchRecord(records: MatchRecord[], incoming: MatchRecord): MatchRecord[] {
+  return uniqueMatches([
+    ...records.filter((record) => matchRecordKey(record) !== matchRecordKey(incoming)),
+    incoming
+  ]);
+}
+
+export function competitionLabel(record: { competition?: string | null } | null | undefined): string {
+  return String(record?.competition ?? "").trim();
+}
+
+export function archiveRecordNeedsAppearanceRefresh(record: MatchRecord | null | undefined): boolean {
+  if (!record) return true;
+  if (record.archiveVersion !== MATCH_ARCHIVE_VERSION) return true;
+  return Boolean(record.played && record.minutes == null);
+}
+
+export function archiveRecordNeedsRefresh(record: MatchRecord | null | undefined): boolean {
+  return archiveRecordNeedsAppearanceRefresh(record) || !competitionLabel(record);
+}
+
+export function applyCompetitionToMatchRecord(record: MatchRecord, competition: string): MatchRecord {
+  const name = String(competition ?? "").trim();
+  if (!name || competitionLabel(record) === name) return record;
+  const next: MatchRecord = {
+    ...record,
+    competition: name
+  };
+  next.summary = buildMatchSummary(next);
+  return next;
+}
+
+export function preferStoredMatchCompetition(
+  stored: MatchRecord,
+  latest: MatchRecord | null | undefined
+): MatchRecord {
+  if (competitionLabel(stored)) return stored;
+  if (!latest || matchRecordKey(stored) !== matchRecordKey(latest)) return stored;
+  return applyCompetitionToMatchRecord(stored, competitionLabel(latest));
+}
+
+export function mergeLatestFixtureRecord(
+  existing: MatchRecord | undefined,
+  latest: MatchRecord
+): MatchRecord {
+  if (!existing || matchRecordKey(existing) !== matchRecordKey(latest)) return latest;
+  if (archiveRecordNeedsAppearanceRefresh(existing)) {
+    return applyCompetitionToMatchRecord(
+      latest,
+      competitionLabel(latest) || competitionLabel(existing)
+    );
+  }
+  return applyCompetitionToMatchRecord(
+    existing,
+    competitionLabel(existing) || competitionLabel(latest)
+  );
 }
