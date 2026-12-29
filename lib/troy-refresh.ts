@@ -10,6 +10,7 @@ import {
 } from "./bsd";
 import { extractConfirmedStartingXI, hasVerifiedConfirmedTeamSheet } from "./confirmed-starting-xi";
 import { isCancelledFixture, isFinalFixture, isLiveFixture } from "./fixture-lifecycle";
+import { maybePublishTroyFacebookMatchResult } from "./troy-facebook";
 import { withBsdUsageContext, trackBsdRefreshRun } from "./bsd-usage";
 
 const TROY_PLAYER_ID = 5487;
@@ -264,7 +265,7 @@ export async function runTroyRefresh() {
       const supabase = getSupabaseAdmin();
       const { data: previous, error: previousError } = await supabase
         .from("troy_player_page")
-        .select("player_status")
+        .select("player_status,last_fixture")
         .eq("id", 1)
         .maybeSingle();
       if (previousError) throw previousError;
@@ -364,6 +365,18 @@ export async function runTroyRefresh() {
 
       const { error } = await supabase.from("troy_player_page").update(update).eq("id", 1);
       if (error) throw error;
+
+      try {
+        const facebookResult = await maybePublishTroyFacebookMatchResult(previous?.last_fixture ?? null, lastFixture);
+        if (!["published", "already_claimed", "not_new", "disabled"].includes(facebookResult.status)) {
+          console.error("TROY_FACEBOOK_AUTO_POST_NOT_PUBLISHED", {
+            fixture_id: fixtureId(lastFixture),
+            status: facebookResult.status
+          });
+        }
+      } catch (facebookError) {
+        console.error("TROY_FACEBOOK_AUTO_POST_FAILED", facebookError);
+      }
 
       const finishedAt = Date.now();
       trackBsdRefreshRun({
@@ -514,7 +527,7 @@ export async function runTroyLivePoll() {
     const supabase = getSupabaseAdmin();
     const { data: page, error } = await supabase
       .from("troy_player_page")
-      .select("live_fixture,next_fixtures,player_status")
+      .select("last_fixture,live_fixture,next_fixtures,player_status")
       .eq("id", 1)
       .maybeSingle();
     if (error) throw error;
@@ -577,12 +590,16 @@ export async function runTroyLivePoll() {
     const oldStatus = page?.player_status && typeof page.player_status === "object"
       ? page.player_status
       : {};
+    const finalFixture = {
+      ...updatedFixture,
+      player_status: appearance?.status ?? updatedFixture.player_status
+    };
 
     if (final) {
       const { error: updateError } = await supabase
         .from("troy_player_page")
         .update({
-          last_fixture: { ...updatedFixture, player_status: appearance?.status ?? updatedFixture.player_status },
+          last_fixture: finalFixture,
           live_fixture: null,
           player_status: {
             ...oldStatus,
@@ -594,6 +611,17 @@ export async function runTroyLivePoll() {
         })
         .eq("id", 1);
       if (updateError) throw updateError;
+      try {
+        const facebookResult = await maybePublishTroyFacebookMatchResult(page?.last_fixture ?? null, finalFixture);
+        if (!["published", "already_claimed", "not_new", "disabled"].includes(facebookResult.status)) {
+          console.error("TROY_FACEBOOK_AUTO_POST_NOT_PUBLISHED", {
+            fixture_id: eventId,
+            status: facebookResult.status
+          });
+        }
+      } catch (facebookError) {
+        console.error("TROY_FACEBOOK_AUTO_POST_FAILED", facebookError);
+      }
       return { ok: true, event_id: eventId, state: "finished", updated_at: nowIso };
     }
 

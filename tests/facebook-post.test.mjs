@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildHamzaFacebookPost, getPreMatchFavourite, isNewConfirmedFixture, shouldRetryFailedFacebookPost } from "../lib/facebook-post.ts";
+import { buildHamzaFacebookPost, buildTroyFacebookPost, getPreMatchFavourite, isNewConfirmedFixture, shouldRetryFailedFacebookPost } from "../lib/facebook-post";
 
 const previous = {
   id: 214197,
@@ -138,4 +138,17 @@ test("published, pending, and ambiguous posts are not automatically retried", ()
 
 test("a failed post is not retried repeatedly with the same token", () => {
   assert.equal(shouldRetryFailedFacebookPost("failed", "same-fingerprint", "same-fingerprint"), false);
+});
+
+
+test("Troy uses the same Facebook post template with only the player and site changed", () => {
+  const post = buildTroyFacebookPost(westHamDraw, closingOddsWestHamFavourite);
+  assert.equal(post.message, "FULL TIME: Sheffield United 1-1 West Ham United\n\nDid Troy Parrott play in this game?\n\nVisit www.didtroyplay.com to see if he played and how he performed.\n\nWest Ham United was the pre-match favourite, but didn't have enough to win. Find out whether or not Troy Parrott contributed to this draw.");
+  assert.equal(post.link, "https://www.didtroyplay.com/");
+  assert.doesNotMatch(post.message, /Hamza/);
+});
+
+test("Troy's post omits the odds paragraph when pre-match odds are unavailable", () => {
+  const post = buildTroyFacebookPost(westHamDraw, []);
+  assert.equal(post.message, "FULL TIME: Sheffield United 1-1 West Ham United\n\nDid Troy Parrott play in this game?\n\nVisit www.didtroyplay.com to see if he played and how he performed.");
 });

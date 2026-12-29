@@ -1,4 +1,5 @@
 const HAMZA_SITE_URL = "https://www.didhamzaplay.com/";
+const TROY_SITE_URL = "https://www.didtroyplay.com/";
 
 const FINAL_STATUSES = new Set(["finished", "complete", "completed", "fulltime", "ft", "afterextratime", "aet", "afterpenalties", "ap"]);
 
@@ -160,7 +161,8 @@ function scoreValue(fixture: Record<string, any>, side: "home" | "away"): number
 
 function oddsOutcomeLine(
   fixture: Record<string, any>,
-  rows: any[]
+  rows: any[],
+  playerName: string
 ): string | null {
   const kickoff = fixtureKickoff(fixture);
   const favourite = getPreMatchFavourite(rows, kickoff);
@@ -178,20 +180,21 @@ function oddsOutcomeLine(
   const favouriteWon = favourite === "home" ? homeScore > awayScore : awayScore > homeScore;
 
   if (homeScore === awayScore) {
-    return `${favouriteTeam} was the pre-match favourite, but didn't have enough to win. Find out whether or not Hamza contributed to this draw.`;
+    return `${favouriteTeam} was the pre-match favourite, but didn't have enough to win. Find out whether or not ${playerName} contributed to this draw.`;
   }
 
   if (favouriteWon) {
-    return `${favouriteTeam} was the pre-match favourite and successfully delivered the goods. But did Hamza feature, and how was his performance?`;
+    return `${favouriteTeam} was the pre-match favourite and successfully delivered the goods. But did ${playerName} feature, and how was his performance?`;
   }
 
-  return `${favouriteTeam} was the pre-match favourite, but ${opponentTeam} managed to overcome the odds and win. But did Hamza start, and did he play well?`;
+  return `${favouriteTeam} was the pre-match favourite, but ${opponentTeam} managed to overcome the odds and win. But did ${playerName} start, and did he play well?`;
 }
 
-export function buildHamzaFacebookPost(
+function buildPlayerFacebookPost(
   fixture: Record<string, any>,
-  oddsRows: any[] = [],
-  playerName = "Hamza Choudhury"
+  oddsRows: any[],
+  playerName: string,
+  siteUrl: string
 ): { message: string; link: string } {
   if (!isConfirmedFinalFixture(fixture)) {
     throw new Error("A confirmed final fixture with a valid score is required before publishing.");
@@ -201,15 +204,30 @@ export function buildHamzaFacebookPost(
   const away = teamName(fixture, "away");
   const homeScore = scoreValue(fixture, "home");
   const awayScore = scoreValue(fixture, "away");
+  const siteHost = new URL(siteUrl).host;
 
   const messageParts = [
     `FULL TIME: ${home} ${homeScore}-${awayScore} ${away}`,
     `Did ${playerName} play in this game?`,
-    "Visit www.didhamzaplay.com to see if he played and how he performed.",
-    oddsOutcomeLine(fixture, oddsRows)
+    `Visit ${siteHost} to see if he played and how he performed.`,
+    oddsOutcomeLine(fixture, oddsRows, playerName)
   ].filter((part): part is string => typeof part === "string" && part.length > 0);
 
-  const message = messageParts.join("\n\n");
+  return { message: messageParts.join("\\n\\n"), link: siteUrl };
+}
 
-  return { message, link: HAMZA_SITE_URL };
+export function buildHamzaFacebookPost(
+  fixture: Record<string, any>,
+  oddsRows: any[] = [],
+  playerName = "Hamza Choudhury"
+): { message: string; link: string } {
+  return buildPlayerFacebookPost(fixture, oddsRows, playerName, HAMZA_SITE_URL);
+}
+
+export function buildTroyFacebookPost(
+  fixture: Record<string, any>,
+  oddsRows: any[] = [],
+  playerName = "Troy Parrott"
+): { message: string; link: string } {
+  return buildPlayerFacebookPost(fixture, oddsRows, playerName, TROY_SITE_URL);
 }
