@@ -210,7 +210,7 @@ function buildPlayerFacebookPost(
     `FULL TIME: ${home} ${homeScore}-${awayScore} ${away}`,
     `Did ${playerName} play in this game?`,
     `Visit ${siteHost} to see if he played and how he performed.`,
-    oddsOutcomeLine(fixture, oddsRows, playerName)
+    oddsOutcomeLine(fixture, oddsRows, playerName.trim().split(/\\s+/)[0] || playerName)
   ].filter((part): part is string => typeof part === "string" && part.length > 0);
 
   return { message: messageParts.join("\n\n"), link: siteUrl };

@@ -143,7 +143,7 @@ test("a failed post is not retried repeatedly with the same token", () => {
 
 test("Troy uses the same Facebook post template with only the player and site changed", () => {
   const post = buildTroyFacebookPost(westHamDraw, closingOddsWestHamFavourite);
-  assert.equal(post.message, "FULL TIME: Sheffield United 1-1 West Ham United\n\nDid Troy Parrott play in this game?\n\nVisit www.didtroyplay.com to see if he played and how he performed.\n\nWest Ham United was the pre-match favourite, but didn't have enough to win. Find out whether or not Troy Parrott contributed to this draw.");
+  assert.equal(post.message, "FULL TIME: Sheffield United 1-1 West Ham United\n\nDid Troy Parrott play in this game?\n\nVisit www.didtroyplay.com to see if he played and how he performed.\n\nWest Ham United was the pre-match favourite, but didn't have enough to win. Find out whether or not Troy contributed to this draw.");
   assert.equal(post.link, "https://www.didtroyplay.com/");
   assert.doesNotMatch(post.message, /Hamza/);
 });
