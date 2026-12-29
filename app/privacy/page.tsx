@@ -4,7 +4,7 @@ import { ogImages, SITE_NAME } from "../../lib/site";
 import styles from "../seo.module.css";
 
 export const metadata: Metadata = {
-  title: "Privacy | Did Hamza Play",
+  title: { absolute: "Privacy Policy | Did Hamza Play?" },
   description:
     "Privacy information for Did Hamza Play, including analytics, hosting and the football data used to publish Hamza Choudhury match pages.",
   alternates: { canonical: "/privacy" },

@@ -6,7 +6,7 @@ import { absoluteUrl, ogImages, PLAYER_FULL_NAME, PLAYER_NAME, SITE_NAME } from 
 import styles from "../seo.module.css";
 
 export const metadata: Metadata = {
-  title: "About Hamza Choudhury and Did Hamza Play",
+  title: { absolute: "About Hamza Choudhury | Did Hamza Play?" },
   description:
     "Did Hamza Play tracks whether Hamza Choudhury featured for club or Bangladesh, with minutes, starts and match stats. Background on the player and this site.",
   alternates: { canonical: "/about" },

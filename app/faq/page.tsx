@@ -6,7 +6,7 @@ import { absoluteUrl, ogImages, SITE_NAME } from "../../lib/site";
 import styles from "../seo.module.css";
 
 export const metadata: Metadata = {
-  title: "FAQ: Did Hamza play, minutes and match stats",
+  title: { absolute: "Hamza Choudhury FAQ | Did Hamza Play?" },
   description:
     "Answers about Did Hamza Play: how to check if Hamza Choudhury played today, where to find minutes and stats, and how club and Bangladesh matches are covered.",
   alternates: { canonical: "/faq" },
