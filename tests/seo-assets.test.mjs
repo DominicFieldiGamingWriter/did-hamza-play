@@ -92,7 +92,8 @@ test("homepage always shows next-match player odds and drops Asian Handicap and 
   assert.match(source, /Next-Match Player Odds/);
   assert.match(source, /Player Specials/);
   assert.match(source, /Bet on Hamza player markets/);
-  assert.match(source, /Aggregated decimal odds/);
+  assert.doesNotMatch(source, /Aggregated decimal odds/);
+  assert.doesNotMatch(css, /\.playerOddsNote/);
   assert.match(source, /player_status\?\.player_odds/);
   assert.match(source, /<PlayerOddsCard/);
   assert.doesNotMatch(source, /ASIAN HANDICAP/);
@@ -111,9 +112,18 @@ test("site footers include page navigation below the copyright without self-link
   const footerNav = readFileSync(new URL("app/components/site-footer-nav.tsx", ROOT), "utf8");
   const matchPage = readFileSync(new URL("app/matches/[slug]/page.tsx", ROOT), "utf8");
   assert.match(home, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\. All rights reserved\.[\s\S]*<SiteFooterNav/);
+  assert.match(home, /<SiteFooterNav\s+current="\/"/);
   assert.match(shell, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\.[\s\S]*<SiteFooterNav/);
   assert.match(footerNav, /SITE_NAV_LINKS\.filter\(\(link\) => link\.href !== current\)/);
   assert.match(matchPage, /footerCurrent=\{`\/matches\/\$\{match\.slug\}`\}/);
+});
+
+test("site page buttons use the short Season and About labels", () => {
+  const nav = readFileSync(new URL("app/components/site-nav.tsx", ROOT), "utf8");
+  assert.match(nav, /\{ href: "\/stats", label: "Season" \}/);
+  assert.match(nav, /\{ href: "\/about", label: "About" \}/);
+  assert.doesNotMatch(nav, /Season stats/);
+  assert.doesNotMatch(nav, /About Hamza/);
 });
 
 test("sitemap hub lastmod does not stamp the current request time", () => {

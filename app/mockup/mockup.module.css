@@ -916,16 +916,8 @@
 .playerOddsFooter {
   display:flex;
   align-items:center;
-  justify-content:space-between;
-  gap:14px;
+  justify-content:flex-start;
   margin-top:16px;
-}
-.playerOddsNote {
-  margin:0;
-  color:#8491a3;
-  font-size:12px;
-  line-height:1.4;
-  font-weight:700;
 }
 .playerOddsCta {
   display:inline-flex;

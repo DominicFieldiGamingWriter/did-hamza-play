@@ -120,7 +120,6 @@ function PlayerOddsCard({
       </div>
 
       <div className={styles.playerOddsFooter}>
-        <p className={styles.playerOddsNote}>Aggregated decimal odds</p>
         <PlayerOddsAffiliateLink
           className={styles.playerOddsCta}
           label="Bet on Hamza player markets"
