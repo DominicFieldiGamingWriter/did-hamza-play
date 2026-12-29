@@ -9,8 +9,7 @@ import type { Metadata } from "next";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
 import { CANONICAL_HOME_URL, DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
-import { buildMatchRecord, formatMatchDate, isClubFriendlyMatch, matchScoreline } from "../lib/match-record";
-import { getPublishedMatches } from "../lib/match-archive";
+import { buildMatchRecord, isClubFriendlyMatch } from "../lib/match-record";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
@@ -1331,15 +1330,6 @@ export default async function Home() {
         incidents: Array.isArray(lastFixture?.incidents) ? lastFixture.incidents : []
       })
     : null;
-  let recentFormMatches: Awaited<ReturnType<typeof getPublishedMatches>> = [];
-  try {
-    recentFormMatches = (await getPublishedMatches()).slice(0, 5);
-  } catch (error) {
-    console.error("Homepage recent form lookup failed:", error);
-  }
-  if (recentFormMatches.length === 0 && latestMatchPage) {
-    recentFormMatches = [latestMatchPage];
-  }
   const liveEvents = liveFixture
     ? getMatchEvents(liveFixture)
     : { goals: [], assists: [], redCards: [] };
@@ -1597,27 +1587,6 @@ export default async function Home() {
                   </div>
                 </div>
               </div>
-            </section>
-          )}
-
-          {recentFormMatches.length > 0 && (
-            <section className={styles.panel}>
-              <div className={styles.sectionTop}>
-                <h2>Recent form</h2>
-              </div>
-              <ul className={styles.recentFormList}>
-                {recentFormMatches.map((match) => (
-                  <li key={match.slug}>
-                    <Link className={styles.recentFormItem} href={`/matches/${match.slug}`}>
-                      <span className={styles.recentFormDate}>{formatMatchDate(match.kickoffAt)}</span>
-                      <strong className={styles.recentFormScore}>{matchScoreline(match)}</strong>
-                      <span className={match.played ? styles.recentFormYes : styles.recentFormNo}>
-                        {match.appearanceSummary}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
 
