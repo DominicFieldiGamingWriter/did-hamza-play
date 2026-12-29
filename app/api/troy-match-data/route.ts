@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getEventOdds, getEventPlayerRating, getLeagueById } from "../../../lib/bsd";
+import { getEventOdds, getEventOddsRows, getEventPlayerRating, getLeagueById } from "../../../lib/bsd";
 import { withBsdUsageContext } from "../../../lib/bsd-usage";
 
 export const runtime = "nodejs";
@@ -21,6 +21,7 @@ export async function GET(request: Request) {
   const eventId = Number(params.get("event_id"));
   const playerId = Number(params.get("player_id"));
   const leagueId = Number(params.get("league_id"));
+  const includeOddsRows = params.get("include_odds_rows") === "1";
 
   const hasEvent = Number.isSafeInteger(eventId) && eventId > 0;
   const hasPlayer = Number.isSafeInteger(playerId) && playerId > 0;
@@ -33,12 +34,18 @@ export async function GET(request: Request) {
     const data = await withBsdUsageContext(
       { job_type: "troy_match_data", site: "troy" },
       async () => {
-        const [odds, rating, league] = await Promise.all([
-          hasEvent ? getEventOdds(eventId) : Promise.resolve(null),
+        const [odds, oddsRows, rating, league] = await Promise.all([
+          hasEvent && !includeOddsRows ? getEventOdds(eventId) : Promise.resolve(null),
+          hasEvent && includeOddsRows ? getEventOddsRows(eventId) : Promise.resolve(null),
           hasEvent && hasPlayer ? getEventPlayerRating(eventId, playerId) : Promise.resolve(null),
           hasLeague ? getLeagueById(leagueId) : Promise.resolve(null)
         ]);
-        return { odds: odds ?? null, rating: rating ?? null, league: league ?? null };
+        return {
+          odds: odds ?? null,
+          oddsRows: oddsRows ?? null,
+          rating: rating ?? null,
+          league: league ?? null
+        };
       }
     );
     return NextResponse.json({ ok: true, ...data }, {
