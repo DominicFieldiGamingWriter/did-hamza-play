@@ -2,11 +2,11 @@ import Link from "next/link";
 import styles from "../seo.module.css";
 
 const LINKS = [
-  { href: "/", label: "Latest" },
+  { href: "/", label: "Home" },
   { href: "/matches", label: "Matches" },
   { href: "/stats", label: "Season stats" },
   { href: "/faq", label: "FAQ" },
-  { href: "/about", label: "About" },
+  { href: "/about", label: "About Hamza" },
   { href: "/privacy", label: "Privacy" }
 ];
 

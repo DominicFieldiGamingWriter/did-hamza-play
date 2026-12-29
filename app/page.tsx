@@ -9,7 +9,7 @@ import Link from "next/link";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
 import { DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
-import { buildMatchRecord, isClubFriendlyMatch } from "../lib/match-record";
+import { isClubFriendlyMatch } from "../lib/match-record";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
@@ -995,13 +995,15 @@ export default async function Home() {
             <h2>Data unavailable</h2>
             <p className={styles.sectionIntro}>Hamza's match information could not be loaded. Please try again shortly.</p>
             <p className={styles.sectionIntro}>
-              <Link href="/matches">Match list</Link>
+              <Link href="/">Home</Link>
+              {" · "}
+              <Link href="/matches">Matches</Link>
               {" · "}
               <Link href="/stats">Season stats</Link>
               {" · "}
               <Link href="/faq">FAQ</Link>
               {" · "}
-              <Link href="/about">About</Link>
+              <Link href="/about">About Hamza</Link>
               {" · "}
               <Link href="/privacy">Privacy</Link>
             </p>
@@ -1565,18 +1567,6 @@ export default async function Home() {
                     <strong>{hamzaMatchRating !== null ? `${hamzaMatchRating.toFixed(1)}/10` : "—"}</strong>
                   </div>
                 </div>
-                {(() => {
-                  const matchPage = buildMatchRecord({
-                    fixture: lastFixture,
-                    playerId: hamzaPlayerId,
-                    incidents: Array.isArray(lastFixture?.incidents) ? lastFixture.incidents : []
-                  });
-                  return matchPage ? (
-                    <p className={styles.sectionIntro}>
-                      <Link href={`/matches/${matchPage.slug}`}>Open the permanent page for this match</Link>
-                    </p>
-                  ) : null;
-                })()}
               </div>
             </section>
           )}
@@ -1971,13 +1961,15 @@ export default async function Home() {
                   </a>
                 </div>
               <p className={styles.sectionIntro}>
-                <Link href="/matches">Match list</Link>
+                <Link href="/">Home</Link>
+                {" · "}
+                <Link href="/matches">Matches</Link>
                 {" · "}
                 <Link href="/stats">Season stats</Link>
                 {" · "}
                 <Link href="/faq">FAQ</Link>
                 {" · "}
-                <Link href="/about">About</Link>
+                <Link href="/about">About Hamza</Link>
                 {" · "}
                 <Link href="/privacy">Privacy</Link>
               </p>
