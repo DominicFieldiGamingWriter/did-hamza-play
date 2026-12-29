@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import styles from "./maintenance.module.css";
 
 export const metadata: Metadata = {
-  title: "Temporarily unavailable | Did Hamza Play?",
+  title: { absolute: "Temporarily unavailable | Did Hamza Play?" },
   description: "Did Hamza Play? is temporarily unavailable while maintenance is underway.",
   robots: { index: false, follow: false }
 };
