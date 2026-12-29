@@ -15,6 +15,7 @@ import {
   kickoffOf,
   MATCH_ARCHIVE_VERSION,
   parseStoredMatchRecord,
+  isClubFriendlyMatch,
   uniqueMatches,
   type MatchRecord
 } from "./match-record";
@@ -206,7 +207,31 @@ async function readStoredMatches(): Promise<MatchRecord[]> {
   const page = await readPlayerPage();
   const tableRows = await readTableRows();
   const statusRows = archiveFromPlayerStatus(page?.player_status);
+  return uniqueMatches([...tableRows, ...statusRows]).filter((match) => !isClubFriendlyMatch(match));
+}
+
+async function readStoredMatchesIncludingFriendlies(): Promise<MatchRecord[]> {
+  const page = await readPlayerPage();
+  const tableRows = await readTableRows();
+  const statusRows = archiveFromPlayerStatus(page?.player_status);
   return uniqueMatches([...tableRows, ...statusRows]);
+}
+
+async function purgeClubFriendlyRecords(): Promise<void> {
+  const stored = await readStoredMatchesIncludingFriendlies();
+  const kept = stored.filter((match) => !isClubFriendlyMatch(match));
+  if (kept.length === stored.length) return;
+  await writePlayerStatusArchive(kept);
+  if (await tableAvailable()) {
+    const friendlies = stored.filter((match) => isClubFriendlyMatch(match));
+    for (const match of friendlies) {
+      await getSupabaseAdmin()
+        .from(ARCHIVE_TABLE)
+        .delete()
+        .eq("fixture_id", match.fixtureId)
+        .eq("kickoff_at", match.kickoffAt);
+    }
+  }
 }
 
 const getCachedPublishedMatches = unstable_cache(
@@ -214,7 +239,8 @@ const getCachedPublishedMatches = unstable_cache(
     const page = await readPlayerPage();
     const archived = await readStoredMatches();
     const latest = await recordFromLastFixture(page);
-    return uniqueMatches(latest ? [latest, ...archived] : archived);
+    const published = uniqueMatches(latest && !isClubFriendlyMatch(latest) ? [latest, ...archived] : archived);
+    return published.filter((match) => !isClubFriendlyMatch(match));
   },
   ["hamza-published-matches"],
   { revalidate: 60, tags: ["hamza-player-page", "hamza-match-archive"] }
@@ -227,13 +253,18 @@ export async function getPublishedMatches(): Promise<MatchRecord[]> {
     console.error("Published match lookup failed:", error);
     const page = await readPlayerPage();
     const latest = await recordFromLastFixture(page);
-    return latest ? [latest] : [];
+    return latest && !isClubFriendlyMatch(latest) ? [latest] : [];
   }
 }
 
 export async function getPublishedMatchBySlug(slug: string): Promise<MatchRecord | null> {
   const matches = await getPublishedMatches();
   return matches.find((match) => match.slug === slug) ?? null;
+}
+
+export async function isHiddenClubFriendlySlug(slug: string): Promise<boolean> {
+  const stored = await readStoredMatchesIncludingFriendlies();
+  return stored.some((match) => match.slug === slug && isClubFriendlyMatch(match));
 }
 
 async function enrichFinishedFixture(
@@ -309,6 +340,7 @@ async function listSeasonCandidates(options: {
       const kickoff = kickoffOf(fixture);
       if (!id || !kickoff) continue;
       if (Date.parse(kickoff) < seasonStart) continue;
+      if (teamType === "club" && isClubFriendlyMatch({ ...fixture, tracked_team_type: "club" })) continue;
       const key = `${id}:${kickoff}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -342,6 +374,7 @@ export async function backfillSeasonMatchArchive(options: {
   if (!page) {
     throw new Error("Player page snapshot is unavailable.");
   }
+  await purgeClubFriendlyRecords();
 
   const playerId = Number(page.player_id) || 6135;
   const playerName = String(page.player_name ?? PLAYER_NAME);

@@ -9,7 +9,7 @@ import Link from "next/link";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
 import { DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
-import { buildMatchRecord } from "../lib/match-record";
+import { buildMatchRecord, isClubFriendlyMatch } from "../lib/match-record";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
@@ -865,7 +865,7 @@ export async function generateMetadata(): Promise<Metadata> {
     console.error("Hamza social metadata lookup failed:", error);
   }
 
-  const fixture = data?.last_fixture ?? null;
+  const fixture = data?.last_fixture && !isClubFriendlyMatch(data.last_fixture) ? data.last_fixture : null;
   const latestStatus =
     fixture?.player_status ??
     data?.player_status?.latest_match ??
@@ -1075,8 +1075,9 @@ export default async function Home() {
     (postMatchRefreshState?.lifecycle_state === "awaiting_final" || !storedLiveFixtureIsFresh);
 
   const lastFixture =
-    data.last_fixture ??
-    null;
+    data.last_fixture && !isClubFriendlyMatch(data.last_fixture)
+      ? data.last_fixture
+      : null;
 
   const storedFixtures =
     Array.isArray(
