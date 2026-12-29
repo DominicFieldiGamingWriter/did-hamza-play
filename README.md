@@ -67,6 +67,8 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 
 Never commit API keys, Supabase service-role keys or cron secrets.
 
+The protected `GET /api/troy-match-data` proxy authenticates with `TROY_DATA_PROXY_TOKEN`. Besides the original odds, rating and league lookups, it can return finished team fixtures (`team_id` or `team_name`, `season_start`, `finished=1`), lineups, player stats, incidents, a player profile and team search results for the Did Troy Play archive.
+
 ## Local development
 
 Use Node.js 20 or later:
