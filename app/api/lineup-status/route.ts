@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "../../../lib/supabase";
 import { hasVerifiedConfirmedTeamSheet } from "../../../lib/confirmed-starting-xi";
+import { WAITING_FOR_OFFICIAL_LINEUP } from "../../../lib/lineup-copy";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
         ok: true,
         status: pendingStatus(
           eventId,
-          "BSD marked the lineup confirmed, but the team sheet failed completeness or freshness checks. Waiting for a complete official team sheet.",
+          WAITING_FOR_OFFICIAL_LINEUP,
           status
         )
       }, { headers: { "Cache-Control": "no-store, max-age=0" } });

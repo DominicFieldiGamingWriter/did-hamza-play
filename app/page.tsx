@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import SelectionStatusCard from "./selection-status-card";
 import ShareWidget from "./share-widget";
 import styles from "./mockup/mockup.module.css";
@@ -7,8 +8,9 @@ import { getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import type { Metadata } from "next";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
-import { DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
-import { isClubFriendlyMatch } from "../lib/match-record";
+import { CANONICAL_HOME_URL, DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
+import { buildMatchRecord, formatMatchDate, isClubFriendlyMatch, matchScoreline } from "../lib/match-record";
+import { getPublishedMatches } from "../lib/match-archive";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
@@ -912,7 +914,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = fixture
     ? `Hamza Choudhury ${status}${match ? ` in ${match}` : ""}. See his appearance, minutes played, goals and assists on DidHamzaPlay.`
     : DEFAULT_DESCRIPTION;
-  const siteUrl = getSiteUrl();
 
   return {
     alternates: { canonical: "/" },
@@ -921,7 +922,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       siteName: "Did Hamza Play",
-      url: buildHamzaFacebookShareUrl(siteUrl, fixture, latestStatus),
+      url: CANONICAL_HOME_URL,
       title,
       description,
       locale: "en_GB",
@@ -1322,6 +1323,23 @@ export default async function Home() {
   const postMatchKickoff = postMatchRefreshState?.kickoff_at ?? dateValue(liveFixture);
   const postMatchRefreshActive = Boolean(postMatchFixtureId && postMatchKickoff && (liveFixture || postMatchRefreshState?.active === true));
   const showRecentMatch = Boolean(lastFixture);
+  const latestMatchPage = lastFixture
+    ? buildMatchRecord({
+        fixture: lastFixture,
+        playerId: hamzaPlayerId,
+        playerName: String(data.player_name ?? "Hamza Choudhury"),
+        incidents: Array.isArray(lastFixture?.incidents) ? lastFixture.incidents : []
+      })
+    : null;
+  let recentFormMatches: Awaited<ReturnType<typeof getPublishedMatches>> = [];
+  try {
+    recentFormMatches = (await getPublishedMatches()).slice(0, 5);
+  } catch (error) {
+    console.error("Homepage recent form lookup failed:", error);
+  }
+  if (recentFormMatches.length === 0 && latestMatchPage) {
+    recentFormMatches = [latestMatchPage];
+  }
   const liveEvents = liveFixture
     ? getMatchEvents(liveFixture)
     : { goals: [], assists: [], redCards: [] };
@@ -1446,23 +1464,48 @@ export default async function Home() {
             <section className={styles.panel}>
               <div className={styles.cardHeader}>
                 <div>
-                  <h2 className={styles.panelHeading}>Last Completed Match</h2>
+                  <h2 className={styles.panelHeading}>
+                    {latestMatchPage ? (
+                      <Link className={styles.inlineMatchLink} href={`/matches/${latestMatchPage.slug}`}>
+                        Last Completed Match
+                      </Link>
+                    ) : (
+                      "Last Completed Match"
+                    )}
+                  </h2>
                   <div className={styles.cardDetail}>
                     {latestDate ? formatDate(latestDate) : "Date unavailable"}
                   </div>
                 </div>
               </div>
-              <div className={styles.scoreline + " " + styles.prominentTeams}>
-                <div className={styles.team}>
-                  <strong>{teamName(lastFixture, "home")}</strong>
+              {latestMatchPage ? (
+                <Link
+                  className={`${styles.scoreline} ${styles.prominentTeams} ${styles.inlineMatchLink}`}
+                  href={`/matches/${latestMatchPage.slug}`}
+                >
+                  <div className={styles.team}>
+                    <strong>{teamName(lastFixture, "home")}</strong>
+                  </div>
+                  <strong className={styles.score}>
+                    {latestHomeScore ?? "—"} – {latestAwayScore ?? "—"}
+                  </strong>
+                  <div className={styles.teamRight}>
+                    <strong>{teamName(lastFixture, "away")}</strong>
+                  </div>
+                </Link>
+              ) : (
+                <div className={styles.scoreline + " " + styles.prominentTeams}>
+                  <div className={styles.team}>
+                    <strong>{teamName(lastFixture, "home")}</strong>
+                  </div>
+                  <strong className={styles.score}>
+                    {latestHomeScore ?? "—"} – {latestAwayScore ?? "—"}
+                  </strong>
+                  <div className={styles.teamRight}>
+                    <strong>{teamName(lastFixture, "away")}</strong>
+                  </div>
                 </div>
-                <strong className={styles.score}>
-                  {latestHomeScore ?? "—"} – {latestAwayScore ?? "—"}
-                </strong>
-                <div className={styles.teamRight}>
-                  <strong>{teamName(lastFixture, "away")}</strong>
-                </div>
-              </div>
+              )}
 
               <div className={styles.matchDetails}>
                 <div className={styles.matchDetailCard}>
@@ -1557,6 +1600,27 @@ export default async function Home() {
             </section>
           )}
 
+          {recentFormMatches.length > 0 && (
+            <section className={styles.panel}>
+              <div className={styles.sectionTop}>
+                <h2>Recent form</h2>
+              </div>
+              <ul className={styles.recentFormList}>
+                {recentFormMatches.map((match) => (
+                  <li key={match.slug}>
+                    <Link className={styles.recentFormItem} href={`/matches/${match.slug}`}>
+                      <span className={styles.recentFormDate}>{formatMatchDate(match.kickoffAt)}</span>
+                      <strong className={styles.recentFormScore}>{matchScoreline(match)}</strong>
+                      <span className={match.played ? styles.recentFormYes : styles.recentFormNo}>
+                        {match.appearanceSummary}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {showRecentMatch && (
             <ShareWidget
               homeTeam={teamName(lastFixture, "home")}
@@ -1583,7 +1647,7 @@ export default async function Home() {
                   <h2 className={styles.panelHeading}>Next Match</h2>
                   <div className={styles.cardDetail}>
                     {nextDate
-                      ? `${formatDate(nextDate)} · ${formatUKTime(next)} UK · ${formatBangladeshTime(next)} BST`
+                      ? `${formatDate(nextDate)} · ${formatUKTime(next)} UK · ${formatBangladeshTime(next)} Dhaka time`
                       : "Date and kick-off time to be confirmed"}
                   </div>
                 </div>

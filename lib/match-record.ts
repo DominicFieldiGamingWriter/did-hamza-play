@@ -668,6 +668,64 @@ export function formatMatchDate(value: string): string {
   }).format(parsed);
 }
 
+export function matchScoreline(match: {
+  homeName: string;
+  awayName: string;
+  homeScore: number | null;
+  awayScore: number | null;
+}): string {
+  const score =
+    match.homeScore !== null && match.awayScore !== null
+      ? `${match.homeScore}–${match.awayScore}`
+      : "vs";
+  return `${match.homeName} ${score} ${match.awayName}`;
+}
+
+export function matchPageHeading(match: {
+  homeName: string;
+  awayName: string;
+  homeScore: number | null;
+  awayScore: number | null;
+}): string {
+  return `Did Hamza Choudhury play? ${matchScoreline(match)}`;
+}
+
+export function neighboringMatches(
+  matches: MatchRecord[],
+  slug: string
+): { previous: MatchRecord | null; next: MatchRecord | null } {
+  const ordered = sortMatchesNewestFirst(matches);
+  const index = ordered.findIndex((match) => match.slug === slug);
+  if (index < 0) return { previous: null, next: null };
+  return {
+    previous: ordered[index + 1] ?? null,
+    next: ordered[index - 1] ?? null
+  };
+}
+
+export function relatedMatches(
+  matches: MatchRecord[],
+  current: MatchRecord,
+  limit = 3
+): MatchRecord[] {
+  const { previous, next } = neighboringMatches(matches, current.slug);
+  const excluded = new Set(
+    [current.slug, previous?.slug, next?.slug].filter((value): value is string => Boolean(value))
+  );
+  const others = matches.filter((match) => !excluded.has(match.slug));
+  const sameCompetition = current.competition
+    ? others.filter((match) => match.competition === current.competition)
+    : [];
+  const pool = sameCompetition.length >= 2 ? sameCompetition : others;
+  return [...pool]
+    .sort(
+      (a, b) =>
+        Math.abs(Date.parse(a.kickoffAt) - Date.parse(current.kickoffAt)) -
+        Math.abs(Date.parse(b.kickoffAt) - Date.parse(current.kickoffAt))
+    )
+    .slice(0, Math.max(0, limit));
+}
+
 export function hasEnoughMatchData(record: Partial<MatchRecord> | null | undefined): record is MatchRecord {
   if (!record) return false;
   return Boolean(

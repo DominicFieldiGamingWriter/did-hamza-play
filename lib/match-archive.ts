@@ -33,6 +33,9 @@ type PageSnapshot = {
   team_name?: string | null;
   last_fixture?: any;
   player_status?: any;
+  updated_at?: string | null;
+  last_full_refresh_at?: string | null;
+  last_fixture_discovery_at?: string | null;
 };
 
 export type SeasonBackfillResult = {
@@ -75,7 +78,7 @@ async function readPlayerPage(): Promise<PageSnapshot | null> {
   try {
     const { data, error } = await getSupabaseAdmin()
       .from("player_page")
-      .select("player_id, player_name, team_id, team_name, last_fixture, player_status")
+      .select("player_id, player_name, team_id, team_name, last_fixture, player_status, updated_at, last_full_refresh_at, last_fixture_discovery_at")
       .eq("id", 1)
       .maybeSingle();
     if (error) throw error;
@@ -260,6 +263,19 @@ export async function getPublishedMatches(): Promise<MatchRecord[]> {
 export async function getPublishedMatchBySlug(slug: string): Promise<MatchRecord | null> {
   const matches = await getPublishedMatches();
   return matches.find((match) => match.slug === slug) ?? null;
+}
+
+export async function getPlayerPageFreshness(): Promise<{
+  updatedAt: string | null;
+  lastFullRefreshAt: string | null;
+  lastFixtureDiscoveryAt: string | null;
+}> {
+  const page = await readPlayerPage();
+  return {
+    updatedAt: page?.updated_at ?? null,
+    lastFullRefreshAt: page?.last_full_refresh_at ?? null,
+    lastFixtureDiscoveryAt: page?.last_fixture_discovery_at ?? null
+  };
 }
 
 export async function isHiddenClubFriendlySlug(slug: string): Promise<boolean> {
