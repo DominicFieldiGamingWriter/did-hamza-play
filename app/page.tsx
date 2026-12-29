@@ -917,7 +917,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     alternates: { canonical: "/" },
-    title,
+    title: { absolute: "Did Hamza Choudhury play?" },
     description,
     openGraph: {
       type: "website",
