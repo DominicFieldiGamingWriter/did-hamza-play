@@ -161,8 +161,18 @@ test("site footers include page navigation below the copyright without self-link
   assert.match(home, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\. All rights reserved\.[\s\S]*<SiteFooterNav/);
   assert.match(home, /<SiteFooterNav\s+current="\/"/);
   assert.match(shell, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\.[\s\S]*<SiteFooterNav/);
-  assert.match(footerNav, /SITE_NAV_LINKS\.filter\(\(link\) => link\.href !== current\)/);
+  assert.match(footerNav, /link\.href === "\/" \|\| link\.href !== current/);
+  assert.match(footerNav, /window\.scrollTo\(\{\s*top:\s*0/);
   assert.match(matchPage, /footerCurrent=\{`\/matches\/\$\{match\.slug\}`\}/);
+});
+
+test("FAQ page omits the removed match-data question from copy and structured data", () => {
+  const faq = readFileSync(new URL("lib/faq.ts", ROOT), "utf8");
+  const page = readFileSync(new URL("app/faq/page.tsx", ROOT), "utf8");
+  assert.doesNotMatch(faq, /Where does the match data come from\?/);
+  assert.doesNotMatch(faq, /BSD football API/);
+  assert.match(page, /FAQ_ITEMS\.map/);
+  assert.match(page, /FAQPage/);
 });
 
 test("site page buttons use the short Season and About labels", () => {
