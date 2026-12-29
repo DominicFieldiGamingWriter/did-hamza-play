@@ -1,5 +1,5 @@
 import BrandHero from "./brand-hero";
-import SiteFooterNav from "./site-footer-nav";
+import SiteFooter from "./site-footer";
 import SiteNav from "./site-nav";
 import { getHamzaLatestPlayed } from "../../lib/hamza-player-page";
 import styles from "../seo.module.css";
@@ -23,15 +23,10 @@ export default async function SeoShell({
           <SiteNav current={current} />
         </div>
         {children}
-        <footer className={styles.footer}>
-          <p>Hamza Choudhury appearances, minutes and match stats for club and Bangladesh.</p>
-          <p>Copyright © {new Date().getFullYear()} Did Hamza Play.</p>
-          <SiteFooterNav
-            current={footerCurrent ?? current}
-            className={styles.footerNav}
-            linkClassName={styles.footerNavLink}
-          />
-        </footer>
+        <SiteFooter
+          current={footerCurrent ?? current}
+          className={styles.subpageFooter}
+        />
       </div>
     </main>
   );
