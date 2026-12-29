@@ -156,14 +156,40 @@ test("homepage always shows next-match player odds and drops Asian Handicap and 
 test("site footers include page navigation below the copyright without self-linking", () => {
   const home = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
   const shell = readFileSync(new URL("app/components/seo-shell.tsx", ROOT), "utf8");
+  const footer = readFileSync(new URL("app/components/site-footer.tsx", ROOT), "utf8");
   const footerNav = readFileSync(new URL("app/components/site-footer-nav.tsx", ROOT), "utf8");
   const matchPage = readFileSync(new URL("app/matches/[slug]/page.tsx", ROOT), "utf8");
-  assert.match(home, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\. All rights reserved\.[\s\S]*<SiteFooterNav/);
-  assert.match(home, /<SiteFooterNav\s+current="\/"/);
-  assert.match(shell, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\.[\s\S]*<SiteFooterNav/);
+  assert.match(home, /<SiteFooter current="\/" \/>/);
+  assert.match(shell, /<SiteFooter[\s\S]*current=\{footerCurrent \?\? current\}/);
+  assert.match(footer, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\. All rights reserved\.[\s\S]*<SiteFooterNav/);
   assert.match(footerNav, /link\.href === "\/" \|\| link\.href !== current/);
   assert.match(footerNav, /window\.scrollTo\(\{\s*top:\s*0/);
   assert.match(matchPage, /footerCurrent=\{`\/matches\/\$\{match\.slug\}`\}/);
+});
+
+test("homepage and subpages share the same left-aligned footer layout and content", () => {
+  const home = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
+  const shell = readFileSync(new URL("app/components/seo-shell.tsx", ROOT), "utf8");
+  const footer = readFileSync(new URL("app/components/site-footer.tsx", ROOT), "utf8");
+  const footerCss = readFileSync(new URL("app/components/site-footer.module.css", ROOT), "utf8");
+  const seoCss = readFileSync(new URL("app/seo.module.css", ROOT), "utf8");
+  const mockupCss = readFileSync(new URL("app/mockup/mockup.module.css", ROOT), "utf8");
+
+  assert.match(home, /import SiteFooter from "\.\/components\/site-footer"/);
+  assert.match(shell, /import SiteFooter from "\.\/site-footer"/);
+  assert.doesNotMatch(home, /Follow on Facebook/);
+  assert.doesNotMatch(shell, /Follow on Facebook/);
+  assert.doesNotMatch(shell, /Hamza Choudhury appearances, minutes and match stats/);
+  assert.match(footer, /Follow on Facebook/);
+  assert.match(footer, /Do not attempt to bet unless gambling is legal in your jurisdiction and you are of legal age\. Gamble responsibly\./);
+  assert.match(footer, /All rights reserved\./);
+  assert.match(footer, /Copyright © \{new Date\(\)\.getFullYear\(\)\} Did Hamza Play\. All rights reserved\.[\s\S]*<SiteFooterNav/);
+  assert.match(footerCss, /\.footerBottom \{[\s\S]*text-align:\s*left;/);
+  assert.match(footerCss, /\.footerNav \{[\s\S]*justify-content:\s*flex-start;/);
+  assert.doesNotMatch(footerCss, /justify-content:\s*center/);
+  assert.doesNotMatch(seoCss, /justify-content:\s*center/);
+  assert.doesNotMatch(seoCss, /\.footerNav/);
+  assert.doesNotMatch(mockupCss, /\.footerNav/);
 });
 
 test("FAQ page omits the removed match-data question from copy and structured data", () => {
