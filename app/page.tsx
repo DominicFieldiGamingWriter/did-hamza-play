@@ -5,7 +5,6 @@ import styles from "./mockup/mockup.module.css";
 import { groupUpcomingFixtures } from "../lib/upcoming-fixture-groups";
 import { getEventPlayerRating, getLeagueById } from "../lib/bsd";
 import type { Metadata } from "next";
-import Link from "next/link";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
 import { DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
@@ -994,19 +993,6 @@ export default async function Home() {
           <section className={styles.panel}>
             <h2>Data unavailable</h2>
             <p className={styles.sectionIntro}>Hamza's match information could not be loaded. Please try again shortly.</p>
-            <p className={styles.sectionIntro}>
-              <Link href="/">Home</Link>
-              {" · "}
-              <Link href="/matches">Matches</Link>
-              {" · "}
-              <Link href="/stats">Season stats</Link>
-              {" · "}
-              <Link href="/faq">FAQ</Link>
-              {" · "}
-              <Link href="/about">About Hamza</Link>
-              {" · "}
-              <Link href="/privacy">Privacy</Link>
-            </p>
           </section>
         </div>
       </main>
@@ -1960,19 +1946,6 @@ export default async function Home() {
                     Follow on Facebook
                   </a>
                 </div>
-              <p className={styles.sectionIntro}>
-                <Link href="/">Home</Link>
-                {" · "}
-                <Link href="/matches">Matches</Link>
-                {" · "}
-                <Link href="/stats">Season stats</Link>
-                {" · "}
-                <Link href="/faq">FAQ</Link>
-                {" · "}
-                <Link href="/about">About Hamza</Link>
-                {" · "}
-                <Link href="/privacy">Privacy</Link>
-              </p>
               <div className={styles.footerBottom}>
               <p className={styles.footerResponsible}>
                 <strong>
