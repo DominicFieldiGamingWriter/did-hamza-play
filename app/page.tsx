@@ -1567,17 +1567,6 @@ export default async function Home() {
                 </div>
               </div>
 
-              {hasComplete1X2(nextFixtureOdds?.oneXTwo) && (
-                <div className={styles.oddsWrap}>
-                  <div className={styles.oddsGrid}>
-                    <OddsButton label="HOME" price={formatOddsPrice(nextFixtureOdds?.oneXTwo?.home)} />
-                    <OddsButton label="DRAW" price={formatOddsPrice(nextFixtureOdds?.oneXTwo?.draw)} />
-                    <OddsButton label="AWAY" price={formatOddsPrice(nextFixtureOdds?.oneXTwo?.away)} />
-                  </div>
-
-                </div>
-              )}
-
               <SelectionStatusCard
                 key={`${nextFixtureId ?? "none"}-${nextDate ?? "none"}`}
                 fixtureId={nextFixtureId}
@@ -1588,6 +1577,17 @@ export default async function Home() {
                 playerId={Number(data.player_id)}
                 playerName={String(data.player_name ?? "Hamza Choudhury")}
               />
+
+              {hasComplete1X2(nextFixtureOdds?.oneXTwo) && (
+                <div className={styles.oddsWrap}>
+                  <div className={styles.oddsGrid}>
+                    <OddsButton label="HOME" price={formatOddsPrice(nextFixtureOdds?.oneXTwo?.home)} />
+                    <OddsButton label="DRAW" price={formatOddsPrice(nextFixtureOdds?.oneXTwo?.draw)} />
+                    <OddsButton label="AWAY" price={formatOddsPrice(nextFixtureOdds?.oneXTwo?.away)} />
+                  </div>
+
+                </div>
+              )}
 
               {(hasAnyBTTS(nextFixtureOdds?.btts) || hasAnyDrawNoBet(nextFixtureOdds?.drawNoBet)) && (
                 <div className={styles.nextMatchExtraOdds}>
