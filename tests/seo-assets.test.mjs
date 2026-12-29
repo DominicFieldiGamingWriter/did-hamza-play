@@ -183,6 +183,15 @@ test("site page buttons use the short Season and About labels", () => {
   assert.doesNotMatch(nav, /About Hamza/);
 });
 
+test("top nav omits Home while the footer still includes it", () => {
+  const nav = readFileSync(new URL("app/components/site-nav.tsx", ROOT), "utf8");
+  const footerNav = readFileSync(new URL("app/components/site-footer-nav.tsx", ROOT), "utf8");
+  assert.match(nav, /SITE_TOP_NAV_LINKS = SITE_NAV_LINKS\.filter\(\(link\) => link\.href !== "\/"\)/);
+  assert.match(nav, /SITE_TOP_NAV_LINKS\.map/);
+  assert.match(footerNav, /SITE_NAV_LINKS\.filter/);
+  assert.match(footerNav, /link\.href === "\/"/);
+});
+
 test("sitemap hub lastmod does not stamp the current request time", () => {
   const source = readFileSync(new URL("app/sitemap.ts", ROOT), "utf8");
   assert.doesNotMatch(source, /new Date\(\)/);
