@@ -80,7 +80,7 @@ test("homepage keeps BetWinner affiliate links and does not restore the removed 
   assert.match(source, /https:\/\/bw-prm\.com\/ipl-2026-lite\/\?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra/);
   assert.doesNotMatch(source, /Open the permanent page for this match/);
   assert.match(source, /\/matches\/\$\{latestMatchPage\.slug\}/);
-  assert.match(source, /Recent form/);
+  assert.doesNotMatch(source, /Recent form/);
   assert.match(source, /Dhaka time/);
   assert.doesNotMatch(source, / BST/);
   assert.match(source, /url:\s*CANONICAL_HOME_URL/);
