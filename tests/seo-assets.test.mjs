@@ -130,6 +130,17 @@ test("homepage keeps BetWinner affiliate links and does not restore the removed 
   assert.match(source, /url:\s*CANONICAL_HOME_URL/);
 });
 
+test("next-match odds chips keep 8px inner padding and readable mobile labels", () => {
+  const css = readFileSync(new URL("app/mockup/mockup.module.css", ROOT), "utf8");
+  assert.match(css, /\.oddsGrid \{[^}]*min-width:0;/);
+  assert.match(css, /\.odd \{[^}]*min-width:0;/);
+  assert.match(css, /@media \(max-width:760px\) \{[\s\S]*\.nextMatchPanel \.oddsWrap \.odd \{[\s\S]*padding:8px;/);
+  assert.match(css, /\.nextMatchPanel \.oddsWrap \.odd span \{[\s\S]*font-size:10px;/);
+  assert.match(css, /\.nextMatchExtraMarket \.odd span \{[\s\S]*font-size:10px;/);
+  assert.match(css, /#52647b/);
+  assert.match(css, /@media \(max-width:480px\) \{[\s\S]*flex-direction:column;/);
+});
+
 test("homepage always shows next-match player odds and drops Asian Handicap and Draw No Bet", () => {
   const source = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
   const css = readFileSync(new URL("app/mockup/mockup.module.css", ROOT), "utf8");
