@@ -19,6 +19,7 @@ import {
   hamzaLatestStatus
 } from "../lib/hamza-player-page";
 import BrandHero from "./components/brand-hero";
+import CtaArrow from "./components/cta-arrow";
 import { homepagePlayerOddsSubtitle, homepagePlayerOddsTiles } from "../lib/player-odds-display";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
@@ -134,7 +135,7 @@ function PlayerOddsCard({
           className={styles.playerOddsCta}
           label="Bet on Hamza player markets"
         >
-          Bet on Hamza player markets →
+          Bet on Hamza player markets<CtaArrow />
         </PlayerOddsAffiliateLink>
       </div>
     </section>
@@ -1457,7 +1458,7 @@ export default async function Home() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Bet on Hamza&apos;s current match
+                Bet on Hamza&apos;s current match<CtaArrow />
               </a>
             </section>
           )}
@@ -1706,7 +1707,7 @@ export default async function Home() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Bet on Hamza&apos;s next match
+                Bet on Hamza&apos;s next match<CtaArrow />
               </a>
             </section>
           )}

@@ -139,6 +139,8 @@ test("homepage always shows next-match player odds and drops Asian Handicap and 
   assert.doesNotMatch(css, /\.playerOddsKicker/);
   assert.match(source, /homepagePlayerOddsSubtitle\(fixtureName\)/);
   assert.match(source, /Bet on Hamza player markets/);
+  assert.match(source, /<CtaArrow \/>/);
+  assert.doesNotMatch(source, /Bet on Hamza player markets →/);
   assert.doesNotMatch(source, /Aggregated decimal odds/);
   assert.doesNotMatch(css, /\.playerOddsNote/);
   assert.match(source, /player_status\?\.player_odds/);
@@ -240,6 +242,32 @@ test("404 pages keep only noindex and do not canonicalise to the homepage", () =
   assert.doesNotMatch(source, /index,\s*follow/);
   assert.match(source, /canonical:\s*null/);
   assert.doesNotMatch(layout, /canonical:\s*"\/"/);
+});
+
+test("CTA buttons share the player-markets trailing arrow and nav or footer links do not", () => {
+  const home = readFileSync(new URL("app/page.tsx", ROOT), "utf8");
+  const arrow = readFileSync(new URL("app/components/cta-arrow.tsx", ROOT), "utf8");
+  const nav = readFileSync(new URL("app/components/site-nav.tsx", ROOT), "utf8");
+  const footer = readFileSync(new URL("app/components/site-footer.tsx", ROOT), "utf8");
+  const footerNav = readFileSync(new URL("app/components/site-footer-nav.tsx", ROOT), "utf8");
+  const share = readFileSync(new URL("app/share-widget.tsx", ROOT), "utf8");
+  const matches = readFileSync(new URL("app/matches/page.tsx", ROOT), "utf8");
+  const matchPage = readFileSync(new URL("app/matches/[slug]/page.tsx", ROOT), "utf8");
+
+  assert.match(arrow, /→/);
+  assert.match(home, /import CtaArrow from "\.\/components\/cta-arrow"/);
+  assert.match(home, /Bet on Hamza&apos;s current match<CtaArrow \/>/);
+  assert.match(home, /Bet on Hamza&apos;s next match<CtaArrow \/>/);
+  assert.match(home, /Bet on Hamza player markets<CtaArrow \/>/);
+  assert.equal((home.match(/Bet on Hamza player markets →/g) ?? []).length, 0);
+  assert.doesNotMatch(home, /\{price\}[\s\S]{0,40}<CtaArrow \/>/);
+  assert.doesNotMatch(home, /\{tile\.price\}[\s\S]{0,40}<CtaArrow \/>/);
+  assert.doesNotMatch(nav, /CtaArrow|→/);
+  assert.doesNotMatch(footer, /CtaArrow|→/);
+  assert.doesNotMatch(footerNav, /CtaArrow|→/);
+  assert.doesNotMatch(share, /CtaArrow|→/);
+  assert.doesNotMatch(matches, /CtaArrow|→/);
+  assert.doesNotMatch(matchPage, /CtaArrow|→/);
 });
 
 test("visitor-facing lineup copy no longer exposes the raw BSD diagnostic", () => {
