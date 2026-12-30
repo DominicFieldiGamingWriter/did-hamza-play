@@ -62,5 +62,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/:path*"]
+  matcher: [
+    // Page routes only. Skip API, Next static/image, and files with extensions.
+    // /api is excluded because this proxy does not authenticate, set CORS, or
+    // otherwise serve /api/troy-match-data or /api/admin/bsd-usage-ingest.
+    "/((?!api(?:/|$)|_next/static|_next/image|.*\\..*).*)"
+  ]
 };
