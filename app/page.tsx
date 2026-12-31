@@ -10,8 +10,8 @@ import type { Metadata } from "next";
 import SiteFooter from "./components/site-footer";
 import SiteNav from "./components/site-nav";
 import seoStyles from "./seo.module.css";
-import { CANONICAL_HOME_URL, DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "../lib/site";
-import { buildMatchRecord } from "../lib/match-record";
+import { CANONICAL_HOME_URL, DEFAULT_DESCRIPTION, getSiteUrl, OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH, PLAYER_NAME } from "../lib/site";
+import { assistIncidentBelongsToPlayer, buildMatchRecord, goalIncidentBelongsToPlayer } from "../lib/match-record";
 import {
   getCachedHamzaPlayerPage,
   hamzaLastFixture,
@@ -1200,21 +1200,31 @@ export default async function Home() {
       data.player_id
     );
 
+  const hamzaPlayerName =
+    String(
+      data.player_name ??
+      PLAYER_NAME
+    );
+
   const hamzaScored =
     events.goals.some(
       (goal: any) =>
-        Number(
-          goal?.player_id
-        ) === hamzaPlayerId &&
+        goalIncidentBelongsToPlayer(
+          hamzaPlayerId,
+          hamzaPlayerName,
+          goal
+        ) &&
         !isOwnGoal(goal)
     );
 
   const hamzaAssisted =
-    events.assists.some(
+    events.goals.some(
       (goal: any) =>
-        Number(
-          goal?.assist_id
-        ) === hamzaPlayerId
+        assistIncidentBelongsToPlayer(
+          hamzaPlayerId,
+          hamzaPlayerName,
+          goal
+        )
     );
 
   const latestDate =

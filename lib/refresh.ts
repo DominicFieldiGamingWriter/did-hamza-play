@@ -16,6 +16,7 @@ import {
 } from "./supabase";
 import { assertBsdApiCircuitClosed } from "./bsd-circuit-breaker";
 import { buildConfirmedLiveLineupEvidence, hasCompletedAppearanceEvidence, incidentBelongsToPlayer, resolveLivePlayerCurrentStatus, shouldPreservePriorCompletedAppearance } from "./live-player-status";
+import { contributionBelongsToPlayer } from "./match-record";
 import { createPostMatchRefreshMonitor, getFixtureKickoff, getFixtureLifecycleState, isAwaitingFinalStatus, isFinalFixture, isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus } from "./fixture-lifecycle";
 import { isNewConfirmedFixture } from "./facebook-post";
 import { publishHamzaFacebookMatchResult } from "./facebook";
@@ -1770,19 +1771,6 @@ export async function buildLivePlayerStatus(
           ) === playerId
       ) ?? null;
 
-    const normalisePlayerName = (value: any) =>
-      String(value ?? "")
-        .trim()
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/\p{M}/gu, "")
-        .replace(/[^a-z0-9]+/g, " ")
-        .trim()
-        .replace(/\s+/g, " ");
-
-    const playerNameKey =
-      normalisePlayerName(playerName);
-
     const redCardIncident =
       incidents.find((incident: any) => {
         if (!isRedCardIncident(incident)) {
@@ -1828,18 +1816,11 @@ export async function buildLivePlayerStatus(
       candidateId: number | null,
       candidateValue: any
     ) => {
-      if (candidateId === playerId) {
-        return true;
-      }
-
-      const candidateName = normalisePlayerName(
-        getName(candidateValue) || candidateValue
-      );
-
-      return Boolean(
-        playerNameKey &&
-        candidateName &&
-        candidateName === playerNameKey
+      return contributionBelongsToPlayer(
+        playerId,
+        playerName,
+        [candidateId],
+        [getName(candidateValue) || candidateValue]
       );
     };
 
