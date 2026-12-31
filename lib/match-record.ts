@@ -26,6 +26,81 @@ function incidentBelongsToPlayer(
   return trackedName !== "" && incidentName !== "" && incidentName === trackedName;
 }
 
+function positivePlayerId(value: any): number | null {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+export function trackedPlayerNameMatches(playerName: string, candidateName: any): boolean {
+  const tracked = normaliseTrackedPlayerName(playerName);
+  const candidate = normaliseTrackedPlayerName(candidateName);
+  if (!tracked || !candidate) return false;
+  if (tracked === candidate) return true;
+
+  const trackedParts = tracked.split(" ").filter(Boolean);
+  const candidateParts = candidate.split(" ").filter(Boolean);
+  if (trackedParts.length < 2 || candidateParts.length < 2) return false;
+
+  const trackedLast = trackedParts[trackedParts.length - 1];
+  const candidateLast = candidateParts[candidateParts.length - 1];
+  if (trackedLast !== candidateLast) return false;
+
+  const trackedFirst = trackedParts[0];
+  const candidateFirst = candidateParts[0];
+  if (candidateFirst.length === 1) return trackedFirst.startsWith(candidateFirst);
+  if (trackedFirst.length === 1) return candidateFirst.startsWith(trackedFirst);
+  return trackedFirst === candidateFirst;
+}
+
+export function contributionBelongsToPlayer(
+  playerId: number,
+  playerName: string,
+  candidateIds: any[],
+  candidateNames: any[]
+): boolean {
+  const ids = candidateIds
+    .map((value) => positivePlayerId(value))
+    .filter((id): id is number => id !== null);
+  if (ids.some((id) => id === playerId)) return true;
+  if (ids.length > 0) return false;
+  return candidateNames.some((name) => trackedPlayerNameMatches(playerName, name));
+}
+
+export function goalIncidentBelongsToPlayer(playerId: number, playerName: string, incident: any): boolean {
+  return contributionBelongsToPlayer(
+    playerId,
+    playerName,
+    [incident?.player_id, incident?.player?.id],
+    [
+      incident?.player_name,
+      incident?.player?.name,
+      typeof incident?.player === "string" ? incident.player : null
+    ]
+  );
+}
+
+export function assistIncidentBelongsToPlayer(playerId: number, playerName: string, incident: any): boolean {
+  return contributionBelongsToPlayer(
+    playerId,
+    playerName,
+    [
+      incident?.assist_id,
+      incident?.assistant_id,
+      incident?.assist_player_id,
+      incident?.assist?.id,
+      incident?.assistant?.id
+    ],
+    [
+      incident?.assist_name,
+      incident?.assistant_name,
+      incident?.assist?.name,
+      incident?.assistant?.name,
+      typeof incident?.assist === "string" ? incident.assist : null,
+      typeof incident?.assistant === "string" ? incident.assistant : null
+    ]
+  );
+}
+
 export type MatchGoal = {
   playerName: string;
   minute: number | null;
@@ -69,7 +144,7 @@ export type MatchRecord = {
   archiveVersion?: number;
 };
 
-export const MATCH_ARCHIVE_VERSION = 2;
+export const MATCH_ARCHIVE_VERSION = 3;
 
 const FINAL_STATUSES = new Set([
   "finished",
@@ -587,29 +662,16 @@ export function appearanceFromMatchData(options: {
   };
 }
 
-function playerGoalsAndAssists(playerId: number, playerName: string, goals: MatchGoal[], incidents: any[]) {
-  const goalsScored = incidents.filter((incident) => {
+function playerGoalsAndAssists(playerId: number, playerName: string, incidents: any[]) {
+  const goals = incidents.filter((incident) => {
     if (!isGoalIncident(incident) || isOwnGoal(incident)) return false;
-    return incidentBelongsToPlayer(
-      playerId,
-      playerName,
-      incident?.player_id ?? incident?.player?.id,
-      incident?.player_name ?? incident?.player?.name
-    );
+    return goalIncidentBelongsToPlayer(playerId, playerName, incident);
   }).length;
   const assists = incidents.filter((incident) => {
     if (!isGoalIncident(incident)) return false;
-    return incidentBelongsToPlayer(
-      playerId,
-      playerName,
-      incident?.assist_id ?? incident?.assist?.id,
-      incident?.assist_name ?? incident?.assist?.name
-    );
+    return assistIncidentBelongsToPlayer(playerId, playerName, incident);
   }).length;
-  return {
-    goals: goalsScored || goals.filter((goal) => !goal.ownGoal && goal.playerName.toLowerCase().includes("choudhury")).length,
-    assists: assists || goals.filter((goal) => (goal.assistName ?? "").toLowerCase().includes("choudhury")).length
-  };
+  return { goals, assists };
 }
 
 function playerCards(playerId: number, playerName: string, incidents: any[]) {
@@ -777,7 +839,7 @@ export function buildMatchRecord(options: {
 
   const matchGoals = compactGoals(incidents);
   const matchCards = compactCards(incidents);
-  const contribution = playerGoalsAndAssists(options.playerId, options.playerName ?? PLAYER_NAME, matchGoals, incidents);
+  const contribution = playerGoalsAndAssists(options.playerId, options.playerName ?? PLAYER_NAME, incidents);
   const cards = playerCards(options.playerId, options.playerName ?? PLAYER_NAME, incidents);
   const trackedTeamName =
     String(fixture?.tracked_team_name ?? fixture?.team_name ?? "").trim() ||

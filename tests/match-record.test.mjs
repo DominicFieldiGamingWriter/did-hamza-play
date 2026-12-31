@@ -1,15 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  assistIncidentBelongsToPlayer,
   buildMatchRecord,
   buildSeasonStats,
+  goalIncidentBelongsToPlayer,
   hasEnoughMatchData,
   isClubFriendlyMatch,
   matchPageHeading,
   matchScoreline,
   matchSlug,
   neighboringMatches,
-  relatedMatches
+  relatedMatches,
+  trackedPlayerNameMatches
 } from "../lib/match-record.ts";
 import { getSiteUrl } from "../lib/site.ts";
 import { visitorLineupReason, WAITING_FOR_OFFICIAL_LINEUP } from "../lib/lineup-copy.ts";
@@ -77,6 +80,100 @@ test("skips match pages that have no appearance data", () => {
     playerId: 6135
   });
   assert.equal(record, null);
+});
+
+const appearanceFixture = {
+  id: 300001,
+  status: "finished",
+  kickoff_at: "2026-11-11T14:00:00.000Z",
+  home: { name: "Bangladesh" },
+  away: { name: "Sri Lanka" },
+  home_score: 4,
+  away_score: 0,
+  league_name: "SAFF Championship",
+  tracked_team_type: "national",
+  player_status: {
+    played: true,
+    appearance: {
+      started: true,
+      minutes: 90,
+      summary: "Started. Played 90 mins."
+    }
+  }
+};
+
+function recordFromIncidents(incidents) {
+  return buildMatchRecord({
+    fixture: appearanceFixture,
+    playerId: 6135,
+    playerName: "Hamza Choudhury",
+    incidents
+  });
+}
+
+test("counts Hamza goals and assists from ids or missing-id name matches", () => {
+  assert.equal(trackedPlayerNameMatches("Hamza Choudhury", "HAMZA CHOUDHURY"), true);
+  assert.equal(trackedPlayerNameMatches("Hamza Choudhury", "Hamza Choúdhury"), true);
+  assert.equal(trackedPlayerNameMatches("Hamza Choudhury", "H. Choudhury"), true);
+  assert.equal(trackedPlayerNameMatches("Hamza Choudhury", "H Choudhury"), true);
+  assert.equal(trackedPlayerNameMatches("Hamza Choudhury", "R. Choudhury"), false);
+  assert.equal(trackedPlayerNameMatches("Hamza Choudhury", "H. Burrows"), false);
+
+  assert.equal(goalIncidentBelongsToPlayer(6135, "Hamza Choudhury", {
+    player_id: 6135,
+    player_name: "Someone Else"
+  }), true);
+  assert.equal(assistIncidentBelongsToPlayer(6135, "Hamza Choudhury", {
+    assist_name: "H. Choudhury"
+  }), true);
+  assert.equal(assistIncidentBelongsToPlayer(6135, "Hamza Choudhury", {
+    assist_id: 99,
+    assist_name: "H. Choudhury"
+  }), false);
+
+  const idGoal = recordFromIncidents([
+    { type: "goal", minute: 45, player_id: 6135, player_name: "Hamza Choudhury" }
+  ]);
+  assert.equal(idGoal?.goals, 1);
+  assert.equal(idGoal?.assists, 0);
+
+  const namedGoal = recordFromIncidents([
+    { type: "goal", minute: 45, player_name: "H. Choudhury" }
+  ]);
+  assert.equal(namedGoal?.goals, 1);
+
+  const accentAssist = recordFromIncidents([
+    { type: "goal", minute: 9, player_name: "S. Shome", assist_name: "Hamza Choúdhury" }
+  ]);
+  assert.equal(accentAssist?.assists, 1);
+
+  const abbreviatedAssist = recordFromIncidents([
+    { type: "goal", minute: 9, player_name: "S. Shome", assist: "H. Choudhury" }
+  ]);
+  assert.equal(abbreviatedAssist?.assists, 1);
+
+  const mixedAssists = recordFromIncidents([
+    { type: "goal", minute: 10, player_name: "A. Player", assist_id: 6135, assist_name: "Hamza Choudhury" },
+    { type: "goal", minute: 20, player_name: "B. Player", assist_name: "H. Choudhury" }
+  ]);
+  assert.equal(mixedAssists?.assists, 2);
+
+  const otherAssist = recordFromIncidents([
+    { type: "goal", minute: 9, player_name: "S. Shome", assist_name: "H. Burrows" }
+  ]);
+  assert.equal(otherAssist?.assists, 0);
+
+  const otherChoudhury = recordFromIncidents([
+    { type: "goal", minute: 9, player_name: "S. Shome", assist_name: "R. Choudhury" }
+  ]);
+  assert.equal(otherChoudhury?.assists, 0);
+
+  const stats = buildSeasonStats(
+    [mixedAssists, namedGoal].filter(Boolean),
+    new Date("2026-12-29T00:00:00.000Z")
+  );
+  assert.equal(stats.goals, 1);
+  assert.equal(stats.assists, 2);
 });
 
 test("season stats count appearances and minutes from stored matches", () => {
