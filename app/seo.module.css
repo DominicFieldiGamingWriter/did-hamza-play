@@ -65,8 +65,8 @@
 }
 .panel h1 { font-size: 22px; }
 .panel h2 { font-size: 22px; }
-.lead { margin: 0 0 16px; color: #718096; font-size: 12px; line-height: 1.5; font-weight: 500; }
-.muted { color: #718096; font-size: 12px; font-weight: 700; }
+.lead { margin: 0 0 16px; color: #52647b; font-size: 12px; line-height: 1.5; font-weight: 500; }
+.muted { color: #52647b; font-size: 12px; font-weight: 700; }
 .muted a { color: #006a4e; font-weight: 800; }
 .list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .cardLink {
@@ -79,7 +79,7 @@
   background: #f8fafc;
 }
 .cardLink:hover { border-color: #006a4e; }
-.cardMeta { display: flex; justify-content: space-between; gap: 12px; color: #8190a5; font-size: 11px; font-weight: 900; letter-spacing: 1.1px; }
+.cardMeta { display: flex; justify-content: space-between; gap: 12px; color: #52647b; font-size: 11px; font-weight: 900; letter-spacing: 1.1px; }
 .cardTitle { margin: 6px 0 4px; color: #18283d; font-size: 17px; font-weight: 800; letter-spacing: -.2px; }
 .yes { color: #087a4b; font-weight: 800; }
 .no { color: #b42323; font-weight: 800; }
@@ -88,7 +88,7 @@
 .score { font-size: clamp(29px, 4vw, 42px); line-height: 1; font-weight: 900; letter-spacing: -1.7px; }
 .statsGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .stat { padding: 11px; border-radius: 12px; background: #f1f5f8; }
-.stat span { display: block; color: #8190a5; font-size: 9px; font-weight: 900; letter-spacing: 1px; }
+.stat span { display: block; color: #52647b; font-size: 9px; font-weight: 900; letter-spacing: 1px; }
 .stat strong { color: #152238; font-size: 20px; font-weight: 900; }
 .prose p, .prose li { line-height: 1.65; color: #45556b; font-size: 13px; }
 .prose a { color: #006a4e; font-weight: 800; }
