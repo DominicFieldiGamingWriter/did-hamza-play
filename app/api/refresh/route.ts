@@ -50,6 +50,8 @@ export async function GET(
     return NextResponse.json({
       ok: true,
       build_sha: buildSha
+    }, {
+      headers: { "Cache-Control": "no-store, max-age=0" }
     });
   }
 
