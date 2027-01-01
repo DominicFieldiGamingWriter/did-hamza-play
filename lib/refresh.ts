@@ -17,7 +17,7 @@ import {
 import { assertBsdApiCircuitClosed } from "./bsd-circuit-breaker";
 import { buildConfirmedLiveLineupEvidence, hasCompletedAppearanceEvidence, incidentBelongsToPlayer, resolveLivePlayerCurrentStatus, shouldPreservePriorCompletedAppearance } from "./live-player-status";
 import { contributionBelongsToPlayer } from "./match-record";
-import { createPostMatchRefreshMonitor, getFixtureKickoff, getFixtureLifecycleState, isAwaitingFinalStatus, isFinalFixture, isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus } from "./fixture-lifecycle";
+import { applyCanonicalLiveStatus, createPostMatchRefreshMonitor, getFixtureKickoff, getFixtureLifecycleState, isAwaitingFinalStatus, isFinalFixture, isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus } from "./fixture-lifecycle";
 import { isNewConfirmedFixture } from "./facebook-post";
 import { publishHamzaFacebookMatchResult } from "./facebook";
 import { extractConfirmedStartingXI } from "./confirmed-starting-xi";
@@ -3402,7 +3402,7 @@ export async function refreshPlayerPage(
   const normalisedLive =
     normalisedLiveBase
       ? {
-          ...normalisedLiveBase,
+          ...applyCanonicalLiveStatus(normalisedLiveBase),
           player_status:
             livePlayerStatus
         }
