@@ -9,6 +9,11 @@ import {
   getLineups
 } from "./bsd";
 import {
+  getVerifiedBangladeshFinishedFixtures,
+  isVerifiedNationalFallbackFixture,
+  mergeNationalFixtures
+} from "./bangladesh-national-fixtures";
+import {
   applyCompetitionToMatchRecord,
   archiveRecordNeedsAppearanceRefresh,
   archiveRecordNeedsRefresh,
@@ -306,6 +311,20 @@ async function enrichFinishedFixture(
   const fixtureId = fixtureIdOf(fixture);
   if (!fixtureId) return null;
 
+  if (isVerifiedNationalFallbackFixture(fixture)) {
+    const competition = competitionLabel(fixture) || (await competitionNameForFixture(fixture));
+    return buildMatchRecord({
+      fixture: {
+        ...fixture,
+        tracked_team_type: teamType,
+        competition
+      },
+      playerId,
+      playerName,
+      incidents: Array.isArray(fixture?.incidents) ? fixture.incidents : []
+    });
+  }
+
   const lineups = await getLineups(fixtureId).catch((error) => {
     if (error instanceof BsdApiCircuitOpenError) throw error;
     return null;
@@ -354,13 +373,21 @@ async function listSeasonCandidates(options: {
 
   const nationalName = String(options.nationalTeam?.name ?? "Bangladesh").trim();
   try {
-    national = options.nationalTeam?.id
+    const byId = options.nationalTeam?.id
       ? await getFinishedTeamFixtures(Number(options.nationalTeam.id))
-      : await getFinishedTeamFixturesByName(nationalName || "Bangladesh");
+      : [];
+    const byName = nationalName
+      ? await getFinishedTeamFixturesByName(nationalName || "Bangladesh")
+      : [];
+    national = mergeNationalFixtures(byId, byName);
   } catch (error) {
     if (error instanceof BsdApiCircuitOpenError) throw error;
     console.error("National match archive listing failed:", error);
   }
+  national = mergeNationalFixtures(
+    national,
+    getVerifiedBangladeshFinishedFixtures(seasonStart)
+  );
 
   const seen = new Set<string>();
   const candidates: Array<{ fixture: any; teamType: "club" | "national" }> = [];
