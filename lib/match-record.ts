@@ -985,7 +985,10 @@ export function uniqueMatches(matches: MatchRecord[]): MatchRecord[] {
 
 export function replaceMatchRecord(records: MatchRecord[], incoming: MatchRecord): MatchRecord[] {
   return uniqueMatches([
-    ...records.filter((record) => matchRecordKey(record) !== matchRecordKey(incoming)),
+    ...records.filter((record) =>
+      record.fixtureId !== incoming.fixtureId &&
+      matchRecordKey(record) !== matchRecordKey(incoming)
+    ),
     incoming
   ]);
 }
