@@ -200,7 +200,7 @@ const VERIFIED_FINISHED_FIXTURES: VerifiedNationalFixture[] = [
   }),
   finishedFixture({
     id: 5109327,
-    kickoffAt: "2026-11-05T02:00:00.000Z",
+    kickoffAt: "2026-11-05T14:00:00.000Z",
     home: "Bhutan",
     away: "Bangladesh",
     homeScore: 0,
@@ -233,7 +233,7 @@ const VERIFIED_FINISHED_FIXTURES: VerifiedNationalFixture[] = [
   }),
   finishedFixture({
     id: 5137082,
-    kickoffAt: "2026-11-14T02:30:00.000Z",
+    kickoffAt: "2026-11-14T14:30:00.000Z",
     home: "Bangladesh",
     away: "Pakistan",
     homeScore: 0,
