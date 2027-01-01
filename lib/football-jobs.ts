@@ -1,6 +1,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getSupabaseAdmin } from "./supabase";
 import { getEvent, getFixtureIncidents, getFixturePlayerStats, getLineups, getUpcomingFixturesForTeam } from "./bsd";
+import { getVerifiedBangladeshUpcomingFixtures, mergeNationalFixtures } from "./bangladesh-national-fixtures";
 import { buildLivePlayerStatus, normaliseIncidents, refreshPlayerPage } from "./refresh";
 import { resolveTeamSheetStatus } from "./status";
 import { hasVerifiedConfirmedTeamSheet, getConfirmedTeamSheetDiagnostics } from "./confirmed-starting-xi";
@@ -119,10 +120,14 @@ async function discoverFixtures(snapshot: any) {
     tasks.push(withBsdUsageContext({ job_type: "fixture_discovery" }, () => getUpcomingFixturesForTeam(nationalId)));
   }
   const [club, country = []] = await Promise.all(tasks);
+  const nationalUpcoming = mergeNationalFixtures(
+    Array.isArray(country) ? country : [],
+    getVerifiedBangladeshUpcomingFixtures()
+  );
   const now = Date.now();
   const newFixtures = [
     ...club.map((f: any) => ({ ...f, tracked_team_id: teamId, tracked_team_name: snapshot.team_name, tracked_team_type: "club", fixture_source: "bsd" })),
-    ...country.map((f: any) => ({ ...f, tracked_team_id: nationalId, tracked_team_name: national.name ?? "", tracked_team_type: "national", fixture_source: "bsd" }))
+    ...nationalUpcoming.map((f: any) => ({ ...f, tracked_team_id: nationalId || f.tracked_team_id, tracked_team_name: national.name ?? f.tracked_team_name ?? "Bangladesh", tracked_team_type: "national", fixture_source: f.fixture_source ?? "bsd" }))
   ].filter((f: any) => idOf(f) && kickoffOf(f) && Date.parse(kickoffOf(f)!) > now);
   const byId = new Map<number, any>();
   for (const f of Array.isArray(snapshot.next_fixtures) ? snapshot.next_fixtures : []) {

@@ -22,6 +22,11 @@ import { isNewConfirmedFixture } from "./facebook-post";
 import { publishHamzaFacebookMatchResult } from "./facebook";
 import { extractConfirmedStartingXI } from "./confirmed-starting-xi";
 import { syncMatchArchiveFromRefresh } from "./match-archive";
+import {
+  getVerifiedBangladeshUpcomingFixtures,
+  latestVerifiedBangladeshFinishedFixture,
+  mergeNationalFixtures
+} from "./bangladesh-national-fixtures";
 import { HAMZA_PROPLINE_TARGET, refreshStoredPlayerOdds } from "./propline-odds";
 
 function responseArray(
@@ -2814,42 +2819,13 @@ function getVerifiedNationalResultFallback(
   const playerId = playerIdForFallback(player);
   const nationalTeamName = String(nationalTeam?.name ?? "").trim().toLowerCase();
 
-  // Temporary, source-verified emergency record. BSD's current Bangladesh
-  // fixture feed has not supplied this senior SAFF result. Prefer BSD as soon
-  // as it returns the same fixture or a newer completed international.
+  // BSD covers Bangladesh friendlies, but not every senior competition.
+  // Prefer BSD as soon as it returns the same fixture or a newer completed international.
   if (playerId !== 6135 || nationalTeamName !== "bangladesh") {
     return null;
   }
 
-  return {
-    id: "verified-saff-bangladesh-pakistan-2026-11-14",
-    date: "2026-11-14T02:30:00.000Z",
-    event_date: "2026-11-14T02:30:00.000Z",
-    home: { id: Number(nationalTeam?.id) || 672, name: "Bangladesh" },
-    away: { id: 0, name: "Pakistan" },
-    home_team: { id: Number(nationalTeam?.id) || 672, name: "Bangladesh" },
-    away_team: { id: 0, name: "Pakistan" },
-    home_score: 0,
-    away_score: 1,
-    status: "finished",
-    league_name: "SAFF Championship",
-    round_label: "Semi-finals",
-    tracked_team_type: "national",
-    fixture_source: "official_saff_match_report_fallback",
-    source_url: "https://saffederation.org/wp-content/uploads/2026/11/8-MATCH_REPORT-8-BANGLADESH-vs-PAKISTAN.pdf",
-    is_fallback_fixture: true,
-    incidents: [
-      { type: "substitution", minute: 62, is_home: true, player_in: { name: "Mohammad Ibrahim" }, player_out: { name: "Shuki Itofusa" } },
-      { type: "substitution", minute: 62, is_home: false, player_in: { name: "Najeeb Ullah" }, player_out: { name: "Mckeal Aroon Abdullah" } },
-      { type: "substitution", minute: 74, is_home: false, player_in: { name: "Mohammad Hayyaan Khattak" }, player_out: { name: "Ali Uzair Mahmood" } },
-      { type: "substitution", minute: 76, is_home: true, player_in: { name: "Bishwanath Ghosh" }, player_out: { name: "Md Rahmat Mia" } },
-      { type: "goal", minute: 86, is_home: false, player: { name: "Abdul Samad Shahzad" }, assist: { name: "Mohammad Hayyaan Khattak" } },
-      { type: "substitution", minute: 90, is_home: true, player_in: { name: "Fahamedul Islam" }, player_out: { name: "Zayyan Ahmed" }, added_time: 4 },
-      { type: "substitution", minute: 90, is_home: true, player_in: { name: "Md Foysal Ahmed Fahim" }, player_out: { name: "Farhaan Ali Wahid" }, added_time: 4 },
-      { type: "substitution", minute: 90, is_home: true, player_in: { name: "Jamal Bhuiyan" }, player_out: { name: "Syed Quazem Kirmanee Shah" }, added_time: 4 },
-      { type: "period", minute: 90 }
-    ]
-  };
+  return latestVerifiedBangladeshFinishedFixture();
 }
 
 
@@ -2991,8 +2967,13 @@ export async function refreshPlayerPage(
     nationalFixturesById.next.length > 0
       ? nationalFixturesById.next
       : nationalFixturesByName.next;
+  const verifiedNationalUpcoming = getVerifiedBangladeshUpcomingFixtures();
+  const nationalUpcomingWithVerified = mergeNationalFixtures(
+    nationalBsdUpcoming,
+    verifiedNationalUpcoming
+  );
 
-  const useFotMobEmergencyFallback = nationalBsdUpcoming.length === 0;
+  const useFotMobEmergencyFallback = nationalUpcomingWithVerified.length === 0;
   const nationalTeamFotMobResult =
     useFotMobEmergencyFallback && nationalTeam?.name
       ? await getFotMobNationalTeamFixtures(nationalTeam.name, nationalTeamId)
@@ -3003,9 +2984,9 @@ export async function refreshPlayerPage(
           }
         };
   const nationalUpcomingCombined = dedupeFixturesByTeamsAndKickoff(
-    nationalBsdUpcoming.length > 0 ? nationalBsdUpcoming : nationalTeamFotMobResult.fixtures
+    nationalUpcomingWithVerified.length > 0 ? nationalUpcomingWithVerified : nationalTeamFotMobResult.fixtures
   );
-  const nationalFotMobAddedCount = nationalBsdUpcoming.length === 0 ? nationalUpcomingCombined.length : 0;
+  const nationalFotMobAddedCount = nationalUpcomingWithVerified.length === 0 ? nationalUpcomingCombined.length : 0;
 
   const nationalFixtures = {
     live:
@@ -3173,7 +3154,8 @@ export async function refreshPlayerPage(
   const syntheticLatestLineup = {
     status: latestSelectionIsConfirmed || latestLast.is_fallback_fixture ? "confirmed" : "unavailable",
     lineups: [{
-      starting_xi: storedLastSelectionStatus === "confirmed_start" || latestLast.is_fallback_fixture
+      starting_xi: storedLastSelectionStatus === "confirmed_start" ||
+        (latestLast.is_fallback_fixture && latestLast?.player_status?.appearance?.started === true)
         ? [{ id: playerId, player: { id: playerId }, is_starter: true }]
         : [],
       substitutes: storedLastSelectionStatus === "confirmed_bench"
@@ -3189,7 +3171,10 @@ export async function refreshPlayerPage(
         ? Promise.resolve(null)
         : getLineups(latestLast.id).catch(() => null),
     latestLast.is_fallback_fixture
-      ? Promise.resolve([{ id: playerId, minutes: 90 }])
+      ? Promise.resolve([{
+          id: playerId,
+          minutes: Number(latestLast?.player_status?.appearance?.minutes) || 0
+        }])
       : getFixturePlayerStats(latestLast.id),
     latestLast.is_fallback_fixture
       ? Promise.resolve(latestLast.incidents ?? [])
