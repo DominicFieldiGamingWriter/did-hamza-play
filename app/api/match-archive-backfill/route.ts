@@ -51,7 +51,8 @@ export async function GET(request: Request) {
         skipped: true,
         reason: "bsd_rate_limited",
         retry_at: error.retryAt,
-        remaining: null
+        remaining: null,
+        build_sha: process.env.VERCEL_GIT_COMMIT_SHA ?? null
       });
     }
     console.error("Match archive backfill failed:", error);
