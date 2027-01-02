@@ -19,5 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run BSD rate-limit policy tests
-        run: node --experimental-strip-types --test tests/bsd-circuit-breaker-policy.test.mjs
+      - run: npm ci
+      - name: Run logic tests
+        run: npm run test:logic

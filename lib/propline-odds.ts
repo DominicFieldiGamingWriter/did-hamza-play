@@ -492,11 +492,45 @@ class PropLineRequestError extends Error {
   }
 }
 
+function optionalNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function headerNumber(headers: Headers, name: string): number | null {
   const raw = headers.get(name);
   if (raw === null || raw.trim() === "") return null;
-  const value = Number(raw);
-  return Number.isFinite(value) ? value : null;
+  return optionalNumber(raw);
+}
+
+function parseResetAt(value: string | null): number {
+  if (!value) return 0;
+  const numeric = Number(value);
+  if (Number.isFinite(numeric) && numeric > 0) {
+    return numeric > 1_000_000_000_000 ? numeric : numeric * 1000;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function quotaBlockExpiresAt(record: Pick<PlayerOddsRefreshRecord, "daily_reset" | "last_attempt_at">, now: number): number {
+  const storedReset = parseResetAt(record.daily_reset);
+  if (storedReset > 0) return storedReset;
+  const basis = eventTimestamp(record.last_attempt_at) || now;
+  return Date.parse(nextUtcMidnight(basis));
+}
+
+function sameOddsFixture(
+  previous: PlayerOddsRefreshRecord["fixture"],
+  current: PlayerOddsRefreshRecord["fixture"]
+): boolean {
+  if (!previous || !current) return false;
+  if (previous.id && current.id && previous.id !== current.id) return false;
+  const previousKickoff = eventTimestamp(previous.kickoff);
+  const currentKickoff = eventTimestamp(current.kickoff);
+  if (previousKickoff > 0 && currentKickoff > 0) return Math.abs(previousKickoff - currentKickoff) < 60_000;
+  return Boolean(previous.id && current.id && previous.id === current.id);
 }
 
 function nextUtcMidnight(now: number): string {
@@ -537,8 +571,8 @@ export function parsePlayerOddsRefresh(value: unknown): PlayerOddsRefreshRecord 
     last_attempt_at: typeof record.last_attempt_at === "string" ? record.last_attempt_at : null,
     backoff_until: typeof record.backoff_until === "string" ? record.backoff_until : null,
     rediscover: record.rediscover === true,
-    daily_used: Number.isFinite(Number(record.daily_used)) ? Number(record.daily_used) : null,
-    daily_remaining: Number.isFinite(Number(record.daily_remaining)) ? Number(record.daily_remaining) : null,
+    daily_used: optionalNumber(record.daily_used),
+    daily_remaining: optionalNumber(record.daily_remaining),
     daily_reset: typeof record.daily_reset === "string" ? record.daily_reset : null,
     last_outcome: typeof record.last_outcome === "string" ? record.last_outcome : null
   };
@@ -718,22 +752,24 @@ export async function refreshStoredPlayerOdds(options: {
   const interval = !fixtureListOk && !fixture ? DISCOVERY_FALLBACK_MS : oddsRefreshIntervalMs(kickoff, now);
   const backoffUntil = eventTimestamp(previousRefresh.backoff_until);
   const lastAttempt = eventTimestamp(previousRefresh.last_attempt_at);
-  const remaining = previousRefresh.daily_remaining;
+  const quotaExpired = now >= quotaBlockExpiresAt(previousRefresh, now);
+  const remaining = quotaExpired ? null : previousRefresh.daily_remaining;
   const hoursToKickoff = kickoff ? (eventTimestamp(kickoff) - now) / HOUR_MS : null;
+  const fixtureUnchanged = sameOddsFixture(previousRefresh.fixture, fixtureInfo);
 
-  if (backoffUntil > now) {
+  if (backoffUntil > now && fixtureUnchanged) {
     return { odds: keptOdds, refresh: previousRefresh };
   }
   if (remaining !== null && remaining <= 0) {
     return {
       odds: keptOdds,
-      refresh: baseRecord("daily_cap", { backoff_until: previousRefresh.daily_reset ?? nextUtcMidnight(now) })
+      refresh: baseRecord("daily_cap", { backoff_until: new Date(quotaBlockExpiresAt(previousRefresh, now)).toISOString() })
     };
   }
   if (remaining !== null && remaining <= 200 && hoursToKickoff !== null && hoursToKickoff > 48) {
     return { odds: keptOdds, refresh: baseRecord("quota_skip_far_fixture") };
   }
-  if (lastAttempt > 0 && now - lastAttempt < interval) {
+  if (fixtureUnchanged && lastAttempt > 0 && now - lastAttempt < interval) {
     return { odds: keptOdds, refresh: previousRefresh };
   }
 

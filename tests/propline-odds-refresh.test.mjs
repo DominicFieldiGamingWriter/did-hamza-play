@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   HAMZA_PROPLINE_TARGET,
   oddsRefreshIntervalMs,
@@ -81,6 +82,7 @@ test("a deploy refresh skips PropLine when the odds interval has not elapsed", a
       target: HAMZA_PROPLINE_TARGET,
       previous: storedOdds,
       previousRefresh: {
+        fixture: { id: "214300", kickoff: fixture.date, home: "Sheffield United", away: "Burnley" },
         last_attempt_at: "2027-01-02T06:30:00.000Z",
         daily_remaining: 800
       },
@@ -192,6 +194,104 @@ test("odds are cleared when the next fixture changes and no matching prices arri
     assert.equal(result.odds, null);
     assert.equal(result.refresh.last_outcome, "no_matching_event");
   });
+});
+
+test("an exhausted quota stops blocking after the daily reset", async () => {
+  await withFetch((url) => {
+    assert.match(url, /\/events\/evt-1\/odds\?/);
+    return jsonResponse(oddsPayload([
+      { key: "anytime_goal_scorer", outcomes: [{ name: "Yes", description: "Hamza Choudhury", price: 700 }] }
+    ]));
+  }, async (calls) => {
+    const result = await refreshStoredPlayerOdds({
+      target: HAMZA_PROPLINE_TARGET,
+      previous: storedOdds,
+      previousRefresh: {
+        fixture: { id: "214300", kickoff: fixture.date, home: "Sheffield United", away: "Burnley" },
+        last_attempt_at: "2027-01-01T10:00:00.000Z",
+        daily_remaining: 0,
+        daily_reset: "2027-01-02T00:00:00.000Z"
+      },
+      preferredFixture: fixture,
+      fixtureListOk: true,
+      now: Date.parse("2027-01-02T00:05:00.000Z")
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(result.refresh.last_outcome, "updated");
+  });
+});
+
+test("missing quota headers stay unknown and do not block odds", async () => {
+  const { parsePlayerOddsRefresh } = await import("../lib/propline-odds.ts");
+  assert.equal(parsePlayerOddsRefresh({ daily_used: null, daily_remaining: null }).daily_remaining, null);
+  assert.equal(parsePlayerOddsRefresh({ daily_used: null, daily_remaining: null }).daily_used, null);
+  await withFetch((url) => {
+    assert.match(url, /\/events\/evt-1\/odds\?/);
+    return jsonResponse(oddsPayload([
+      { key: "anytime_goal_scorer", outcomes: [{ name: "Yes", description: "Hamza Choudhury", price: 700 }] }
+    ]));
+  }, async (calls) => {
+    const result = await refreshStoredPlayerOdds({
+      target: HAMZA_PROPLINE_TARGET,
+      previous: storedOdds,
+      previousRefresh: {
+        fixture: { id: "214300", kickoff: fixture.date, home: "Sheffield United", away: "Burnley" },
+        last_attempt_at: "2027-01-01T00:00:00.000Z",
+        daily_used: null,
+        daily_remaining: null
+      },
+      preferredFixture: fixture,
+      fixtureListOk: true,
+      now: Date.parse("2027-01-02T12:00:00.000Z")
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(result.refresh.daily_remaining, null);
+  });
+});
+
+test("a fixture change fetches odds on the next run instead of waiting out the old interval", async () => {
+  await withFetch((url) => {
+    if (url.includes("/events/evt-2/odds")) {
+      return jsonResponse({
+        ...oddsPayload([
+          { key: "anytime_goal_scorer", outcomes: [{ name: "Yes", description: "Hamza Choudhury", price: 650 }] }
+        ]),
+        id: "evt-2",
+        away_team: "Leeds United",
+        commence_time: "2027-01-10T15:00:00.000Z"
+      });
+    }
+    if (url.includes("/events")) {
+      return jsonResponse([
+        { id: "evt-2", sport_key: "soccer_championship", home_team: "Sheffield United", away_team: "Leeds United", commence_time: "2027-01-10T15:00:00.000Z" }
+      ]);
+    }
+    throw new Error(`unexpected ${url}`);
+  }, async (calls) => {
+    const result = await refreshStoredPlayerOdds({
+      target: HAMZA_PROPLINE_TARGET,
+      previous: storedOdds,
+      previousRefresh: {
+        fixture: { id: "214300", kickoff: fixture.date, home: "Sheffield United", away: "Burnley" },
+        last_attempt_at: "2027-01-02T11:30:00.000Z"
+      },
+      preferredFixture: { ...fixture, id: 214400, away_team_name: "Leeds United", date: "2027-01-10T15:00:00.000Z" },
+      fixtureListOk: true,
+      now: Date.parse("2027-01-02T12:00:00.000Z")
+    });
+    assert.equal(calls.length > 0, true);
+    assert.equal(result.odds.event_id, "evt-2");
+  });
+});
+
+test("the football scheduler refreshes Hamza odds without a full page refresh", () => {
+  const source = readFileSync(new URL("../lib/football-jobs.ts", import.meta.url), "utf8");
+  const start = source.indexOf("async function refreshHamzaOddsOnly");
+  const end = source.indexOf("async function markFixtureCancelled");
+  const oddsStep = source.slice(start, end);
+  assert.match(oddsStep, /refreshStoredPlayerOdds/);
+  assert.doesNotMatch(oddsStep, /refreshPlayerPage/);
+  assert.match(source, /await refreshHamzaOddsOnly\(\)/);
 });
 
 test("player odds refresh survives the three-way merge", async () => {

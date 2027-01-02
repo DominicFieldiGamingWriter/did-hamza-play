@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "./supabase";
 import { getEvent, getFixtureIncidents, getFixturePlayerStats, getLineups, getUpcomingFixturesForTeam } from "./bsd";
 import { getVerifiedBangladeshUpcomingFixtures, mergeNationalFixtures } from "./bangladesh-national-fixtures";
 import { buildLivePlayerStatus, normaliseIncidents, refreshPlayerPage } from "./refresh";
+import { HAMZA_PROPLINE_TARGET, refreshStoredPlayerOdds } from "./propline-odds";
 import { resolveTeamSheetStatus } from "./status";
 import { hasVerifiedConfirmedTeamSheet, getConfirmedTeamSheetDiagnostics } from "./confirmed-starting-xi";
 import { trackBsdRefreshRun, withBsdUsageContext } from "./bsd-usage";
@@ -56,6 +57,28 @@ async function savePage(snapshot: any, patch: Record<string, any>) {
   return Boolean(data);
 }
 async function refreshView() { revalidateTag(PAGE_TAG, { expire: 0 }); revalidatePath("/"); }
+async function refreshHamzaOddsOnly() {
+  const snapshot = await readPage();
+  const status = obj(snapshot.player_status);
+  const fixtures = Array.isArray(snapshot.next_fixtures) ? snapshot.next_fixtures : [];
+  const nextClubFixture = fixtures.find((fixture: any) => fixture?.tracked_team_type === "club") ?? null;
+  const result = await refreshStoredPlayerOdds({
+    target: HAMZA_PROPLINE_TARGET,
+    previous: status.player_odds ?? null,
+    previousRefresh: status.player_odds_refresh ?? null,
+    preferredFixture: nextClubFixture,
+    storedFixtures: fixtures,
+    fixtureListOk: true
+  });
+  const oddsUnchanged = JSON.stringify(result.odds ?? null) === JSON.stringify(status.player_odds ?? null);
+  const refreshUnchanged = JSON.stringify(result.refresh ?? null) === JSON.stringify(status.player_odds_refresh ?? null);
+  if (oddsUnchanged && refreshUnchanged) return { action: "odds_unchanged" };
+  const saved = await savePage(snapshot, {
+    player_status: { ...status, player_odds: result.odds, player_odds_refresh: result.refresh }
+  });
+  if (saved) await refreshView();
+  return { action: saved ? "odds_refreshed" : "odds_write_conflict", outcome: result.refresh.last_outcome };
+}
 async function markFixtureCancelled(snapshot: any, eventId: number, kickoff: string, event: any) {
   const pageStatus = obj(snapshot.player_status);
   const previousSelection = obj(pageStatus.next_match);
@@ -451,11 +474,18 @@ export async function runFootballScheduler() {
       const shared = sharedRows.find((row: any) => Number(row.fixture_id) === eventId && Date.parse(row.kickoff_at) === Date.parse(kickoff));
       const sharedFresh = Boolean(shared?.checked_at && Date.now() - Date.parse(shared.checked_at) >= 0 &&
         Date.now() - Date.parse(shared.checked_at) <= 12 * 60 * 1000);
-      if (now >= Date.parse(kickoff) + POST_START_MS) return { ok: true, ...(await postMatchCheck(snapshot, tracked, eventId, kickoff, sharedFresh ? shared.snapshot : undefined)) };
+      if (now >= Date.parse(kickoff) + POST_START_MS) {
+        const checked = await postMatchCheck(snapshot, tracked, eventId, kickoff, sharedFresh ? shared.snapshot : undefined);
+        await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
+        return { ok: true, ...checked };
+      }
       if (live && idOf(live) === eventId) {
         if (sharedFresh && shared?.snapshot && ["live", "awaiting_final", "cancelled"].includes(shared.lifecycle_state)) {
-          return { ok: true, ...(await updateLive(snapshot, live, eventId, kickoff, shared.snapshot, shared)) };
+          const updated = await updateLive(snapshot, live, eventId, kickoff, shared.snapshot, shared);
+          await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
+          return { ok: true, ...updated };
         }
+        await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
         return { ok: true, action: "shared_live_snapshot_waiting", fixture_id: eventId };
       }
     }
@@ -480,9 +510,15 @@ export async function runFootballScheduler() {
           const event = sharedFresh && shared?.snapshot &&
             ["live", "awaiting_final", "finished", "cancelled"].includes(shared.lifecycle_state)
             ? shared.snapshot : null;
-          if (event && postMatchWindow) return { ok: true, ...(await postMatchCheck(snapshot,candidate,candidateId,candidateKickoff,event)) };
+          if (event && postMatchWindow) {
+            const checked = await postMatchCheck(snapshot,candidate,candidateId,candidateKickoff,event);
+            await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
+            return { ok: true, ...checked };
+          }
           if (event && (isLive(event) || isFinal(event,candidateId) || isCancelledFixture(event))) {
-            return { ok: true, ...(await updateLive(snapshot,candidate,candidateId,candidateKickoff,event,shared)) };
+            const updated = await updateLive(snapshot,candidate,candidateId,candidateKickoff,event,shared);
+            await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
+            return { ok: true, ...updated };
           }
         }
       }
@@ -498,10 +534,16 @@ export async function runFootballScheduler() {
         await withBsdUsageContext({ job_type: "idle_full_refresh" }, () => refreshPlayerPage());
         trackBsdRefreshRun({ started_at: new Date(startedAt).toISOString(), finished_at: new Date().toISOString(), duration_ms: Date.now() - startedAt, result: "success", provider_code: null });
         await refreshView();
+        await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
         return { ok: true, action: "idle_full_refresh" };
       }
     }
-    if (due(snapshot.last_fixture_discovery_at, DISCOVERY_MS)) return { ok: true, ...(await discoverFixtures(snapshot)) };
+    if (due(snapshot.last_fixture_discovery_at, DISCOVERY_MS)) {
+      const discovered = await discoverFixtures(snapshot);
+      await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
+      return { ok: true, ...discovered };
+    }
+    await refreshHamzaOddsOnly().catch((error) => console.error("Hamza odds refresh failed:", error));
     return { ok: true, action: "nothing_due" };
   } catch (error) {
     failure = error instanceof Error ? error.message.slice(0,300) : "Scheduler failed.";
