@@ -6,7 +6,7 @@ import { buildLivePlayerStatus, normaliseIncidents, refreshPlayerPage } from "./
 import { resolveTeamSheetStatus } from "./status";
 import { hasVerifiedConfirmedTeamSheet, getConfirmedTeamSheetDiagnostics } from "./confirmed-starting-xi";
 import { trackBsdRefreshRun, withBsdUsageContext } from "./bsd-usage";
-import { createPostMatchRefreshMonitor, getPostMatchRetryDelayMs, isAwaitingFinalStatus, isCancelledFixture, isFinalFixture, isFixtureInLineupWindow, isLiveFixture, isPostMatchRetryDue, isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus, wasFixtureCancelled } from "./fixture-lifecycle";
+import { applyCanonicalLiveStatus, createPostMatchRefreshMonitor, getPostMatchRetryDelayMs, isAwaitingFinalStatus, isCancelledFixture, isFinalFixture, isFixtureInLineupWindow, isLiveFixture, isPostMatchRetryDue, isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus, wasFixtureCancelled } from "./fixture-lifecycle";
 const PAGE_TAG = "hamza-player-page";
 const IDLE_REFRESH_MS = 6 * 60 * 60 * 1000;
 const DISCOVERY_MS = 3 * 60 * 60 * 1000;
@@ -202,10 +202,10 @@ async function refreshSharedLiveFixtures() {
 
     const checkedAt = new Date().toISOString();
     try {
-      const event = await withBsdUsageContext(
+      const event = applyCanonicalLiveStatus(await withBsdUsageContext(
         { job_type: "shared_live_match_status", fixture_id: eventId },
         () => getEvent(eventId)
-      );
+      ));
       if (!event) throw new Error("BSD did not return the registered shared fixture.");
       const providerStatus = statusOf(event);
       if (isCancelledFixture(event)) {
@@ -283,7 +283,7 @@ async function refreshSharedLiveFixtures() {
 async function updateLive(snapshot: any, fixture: any, eventId: number, kickoff: string, knownEvent?: any, sharedRecord?: any) {
   if (!sharedRecord && !due(fixture?.targeted_checked_at, LIVE_MS - 30000)) return { action: "live_not_due" };
   const sharedSnapshot = sharedRecord?.snapshot ?? null;
-  const event = sharedSnapshot ?? knownEvent ?? await withBsdUsageContext({ job_type: "live_match_status", fixture_id: eventId }, () => getEvent(eventId));
+  const event = applyCanonicalLiveStatus(sharedSnapshot ?? knownEvent ?? await withBsdUsageContext({ job_type: "live_match_status", fixture_id: eventId }, () => getEvent(eventId)));
   if (!event) throw new Error("BSD did not return the tracked match.");
   if (isCancelledFixture(event)) return markFixtureCancelled(snapshot, eventId, kickoff, event);
   const now = Date.now(), checkedAt = new Date(now).toISOString();

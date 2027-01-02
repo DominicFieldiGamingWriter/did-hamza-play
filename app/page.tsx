@@ -183,7 +183,7 @@ export const revalidate = 0;
 import { getSupabaseAdmin } from "../lib/supabase";
 import { getEventOddsRows } from "../lib/bsd";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
-import { isSameFixtureInstance, isSelectionForFixtureInstance } from "../lib/fixture-lifecycle";
+import { isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus } from "../lib/fixture-lifecycle";
 
 function dateValue(value: any): string | null {
   if (!value) return null;
@@ -439,6 +439,21 @@ function fixtureTimestamp(
     : timestamp;
 }
 
+function livePeriodLabel(fixture: any): string {
+  const status = normaliseFixtureStatus(fixture);
+  if (status === "halftime" || status === "ht") return "HALF TIME";
+  if (status === "1sthalf" || status === "firsthalf") return "1ST HALF";
+  if (status === "2ndhalf" || status === "secondhalf") return "2ND HALF";
+  if (status === "finished" || status === "fulltime" || status === "ft") return "FULL TIME";
+  if (status === "extratime") return "EXTRA TIME";
+  if (status === "penaltyshootout") return "PENALTY SHOOTOUT";
+  const raw = String(fixture?.status ?? fixture?.time?.status ?? "LIVE")
+    .trim()
+    .toUpperCase()
+    .replace(/_/g, " ");
+  return raw || "LIVE";
+}
+
 function isFreshLiveFixture(
   fixture: any
 ): boolean {
@@ -454,18 +469,7 @@ function isFreshLiveFixture(
   const now =
     Date.now();
 
-  const status =
-    String(
-      fixture?.status ??
-        fixture?.time?.status ??
-        ""
-    )
-      .trim()
-      .toLowerCase()
-      .replace(
-        /[^a-z0-9]+/g,
-        ""
-      );
+  const status = normaliseFixtureStatus(fixture);
 
   const liveStatuses = new Set([
     "live",
@@ -1379,12 +1383,7 @@ export default async function Home() {
   const liveDetail = [
     formatDate(liveDate),
     Number.isFinite(liveMinute) && liveMinute > 0 ? `${liveMinute}'` : null,
-    String(liveFixture?.status ?? liveFixture?.time?.status ?? "LIVE")
-      .trim()
-      .toUpperCase()
-      .replace(/_/g, " ")
-      .replace(/^HALFTIME$/, "HALF TIME")
-      .replace(/^FULLTIME$/, "FULL TIME")
+    livePeriodLabel(liveFixture)
   ].filter(Boolean).join(" · ");
   const liveStatusTone =
     liveCurrentStatus === "sent_off"

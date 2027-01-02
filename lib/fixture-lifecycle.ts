@@ -1,8 +1,89 @@
 export type FixtureLifecycleState = "scheduled" | "team_sheet_confirmed" | "live" | "awaiting_final" | "finished" | "cancelled" | "unknown";
 
+const STATUS_ALIASES: Record<string, string> = {
+  ht: "halftime",
+  halftime: "halftime",
+  pause: "halftime",
+  interval: "halftime",
+  firsthalf: "1sthalf",
+  "1sthalf": "1sthalf",
+  secondhalf: "2ndhalf",
+  "2ndhalf": "2ndhalf",
+  ft: "finished",
+  fulltime: "finished",
+  finished: "finished"
+};
+
+const PERIOD_STATUSES: Record<string, string> = {
+  "1t": "1sthalf",
+  "1h": "1sthalf",
+  p1: "1sthalf",
+  ht: "halftime",
+  pause: "halftime",
+  interval: "halftime",
+  "2t": "2ndhalf",
+  "2h": "2ndhalf",
+  p2: "2ndhalf",
+  ft: "finished",
+  fulltime: "finished",
+  et: "extratime",
+  extratime: "extratime",
+  pen: "penaltyshootout",
+  pens: "penaltyshootout",
+  penalties: "penaltyshootout"
+};
+
+const STATUS_RANK: Record<string, number> = {
+  live: 1,
+  inprogress: 1,
+  inplay: 1,
+  "1sthalf": 2,
+  firsthalf: 2,
+  halftime: 3,
+  "2ndhalf": 4,
+  secondhalf: 4,
+  extratime: 5,
+  overtime: 5,
+  penaltyshootout: 6,
+  finished: 7,
+  complete: 7,
+  completed: 7,
+  fulltime: 7,
+  ft: 7,
+  afterextratime: 7,
+  aet: 7,
+  afterpenalties: 7,
+  ap: 7
+};
+
+function compactToken(value: unknown): string {
+  return String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function rawFixtureStatus(fixture: any): string {
+  const status = compactToken(fixture?.status ?? fixture?.time?.status ?? fixture?.event_status ?? "");
+  return STATUS_ALIASES[status] ?? status;
+}
+
+function periodFixtureStatus(fixture: any): string {
+  return PERIOD_STATUSES[compactToken(fixture?.period)] ?? "";
+}
+
 export function normaliseFixtureStatus(fixture: any): string {
-  return String(fixture?.status ?? fixture?.time?.status ?? fixture?.event_status ?? "")
-    .trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const status = rawFixtureStatus(fixture);
+  const period = periodFixtureStatus(fixture);
+  if (!period) return status;
+  if (!status) return period;
+  return (STATUS_RANK[period] ?? 0) > (STATUS_RANK[status] ?? 0) ? period : status;
+}
+
+export function applyCanonicalLiveStatus(fixture: any): any {
+  if (!fixture || typeof fixture !== "object") return fixture;
+  const status = normaliseFixtureStatus(fixture);
+  if (!status) return fixture;
+  const stored = compactToken(fixture?.status);
+  if (stored === status) return fixture;
+  return { ...fixture, status };
 }
 function fixtureId(fixture: any): number {
   const id = Number(fixture?.id ?? fixture?.event_id);
