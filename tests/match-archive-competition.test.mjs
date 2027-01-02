@@ -238,6 +238,171 @@ test("a cleared live match stays cleared when refresh retries", async () => {
   assert.equal(store.snapshot().live_fixture, null);
   assert.equal(store.snapshot().player_status.live_match, null);
 });
+test("refresh minute update does not restore a live match the post-match worker cleared", async () => {
+  const originalLive = { id: 214253, status: "2nd_half", current_minute: 88 };
+  const originalMatch = { status: "confirmed_start" };
+  const store = createPlayerPageStore({
+    live_fixture: originalLive,
+    player_status: {
+      live_match: originalMatch,
+      fixture_lifecycle: { state: "live", fixture_id: 214253 },
+      post_match_refresh: { active: true, completed: false, fixture_id: 214253 },
+      match_archive: []
+    },
+    updated_at: "2026-12-29T12:00:00.000Z"
+  });
+  let reads = 0;
+  const saved = await saveRefreshPageConditionally({
+    payload: {
+      id: 1,
+      live_fixture: { id: 214253, status: "2nd_half", current_minute: 90 },
+      player_status: {
+        live_match: originalMatch,
+        fixture_lifecycle: { state: "live", fixture_id: 214253 },
+        post_match_refresh: { active: true, completed: false, fixture_id: 214253 },
+        match_archive: []
+      },
+      updated_at: "2026-12-29T12:30:00.000Z"
+    },
+    original: {
+      live_fixture: originalLive,
+      player_status: {
+        live_match: originalMatch,
+        fixture_lifecycle: { state: "live", fixture_id: 214253 },
+        post_match_refresh: { active: true, completed: false, fixture_id: 214253 },
+        match_archive: []
+      }
+    },
+    readLatest: async () => {
+      reads += 1;
+      const snapshot = await store.read();
+      if (reads === 1) {
+        await store.updateIfUnchanged({
+          live_fixture: null,
+          player_status: {
+            ...snapshot.player_status,
+            live_match: null,
+            fixture_lifecycle: { state: "finished", fixture_id: 214253 },
+            post_match_refresh: { active: false, completed: true, fixture_id: 214253 }
+          },
+          updated_at: "2026-12-29T12:05:00.000Z"
+        }, snapshot.updated_at);
+      }
+      return snapshot;
+    },
+    writeIfUnchanged: (payload, expectedUpdatedAt) => store.updateIfUnchanged(payload, expectedUpdatedAt)
+  });
+  assert.equal(reads, 2);
+  assert.equal(saved.live_fixture, null);
+  assert.equal(saved.player_status.live_match, null);
+  assert.equal(saved.player_status.fixture_lifecycle.state, "finished");
+  assert.equal(saved.player_status.post_match_refresh.completed, true);
+  assert.equal(store.snapshot().live_fixture, null);
+  assert.equal(store.snapshot().player_status.live_match, null);
+});
+
+test("refresh full-time clear does not drop an extra-time live state stored by the scheduler", async () => {
+  const originalLive = { status: "2nd_half", current_minute: 90, id: 214253 };
+  const store = createPlayerPageStore({
+    live_fixture: originalLive,
+    player_status: {
+      live_match: { status: "confirmed_start" },
+      fixture_lifecycle: { state: "live", fixture_id: 214253 },
+      post_match_refresh: { active: true, completed: false, fixture_id: 214253 },
+      match_archive: []
+    },
+    updated_at: "2026-12-29T12:00:00.000Z"
+  });
+  const extraTimeLive = { id: 214253, status: "extra_time", current_minute: 105 };
+  let reads = 0;
+  const saved = await saveRefreshPageConditionally({
+    payload: {
+      id: 1,
+      live_fixture: null,
+      player_status: {
+        live_match: null,
+        fixture_lifecycle: { state: "finished", fixture_id: 214253 },
+        post_match_refresh: { active: false, completed: true, fixture_id: 214253 },
+        match_archive: []
+      },
+      updated_at: "2026-12-29T12:30:00.000Z"
+    },
+    original: {
+      live_fixture: { id: 214253, current_minute: 90, status: "2nd_half" },
+      player_status: {
+        live_match: { status: "confirmed_start" },
+        fixture_lifecycle: { fixture_id: 214253, state: "live" },
+        post_match_refresh: { fixture_id: 214253, completed: false, active: true },
+        match_archive: []
+      }
+    },
+    readLatest: async () => {
+      reads += 1;
+      const snapshot = await store.read();
+      if (reads === 1) {
+        await store.updateIfUnchanged({
+          live_fixture: extraTimeLive,
+          player_status: {
+            ...snapshot.player_status,
+            live_match: { status: "confirmed_start", current_status: "extra_time" },
+            fixture_lifecycle: { state: "extra_time", fixture_id: 214253 },
+            post_match_refresh: { active: true, completed: false, fixture_id: 214253, lifecycle_state: "live" }
+          },
+          updated_at: "2026-12-29T12:05:00.000Z"
+        }, snapshot.updated_at);
+      }
+      return snapshot;
+    },
+    writeIfUnchanged: (payload, expectedUpdatedAt) => store.updateIfUnchanged(payload, expectedUpdatedAt)
+  });
+  assert.equal(reads, 2);
+  assert.equal(saved.live_fixture.status, "extra_time");
+  assert.equal(saved.live_fixture.current_minute, 105);
+  assert.equal(saved.player_status.live_match.current_status, "extra_time");
+  assert.equal(saved.player_status.fixture_lifecycle.state, "extra_time");
+  assert.equal(saved.player_status.post_match_refresh.completed, false);
+  assert.equal(store.snapshot().live_fixture.status, "extra_time");
+});
+
+test("refresh still owns a live clear when the latest row only reorders the same keys", async () => {
+  const store = createPlayerPageStore({
+    live_fixture: { status: "finished", id: 214253, current_minute: 90 },
+    player_status: {
+      live_match: { current_status: "finished", status: "confirmed_start" },
+      fixture_lifecycle: { fixture_id: 214253, state: "live" },
+      post_match_refresh: { fixture_id: 214253, active: true },
+      match_archive: []
+    },
+    updated_at: "2026-12-29T12:00:00.000Z"
+  });
+  const saved = await saveRefreshPageConditionally({
+    payload: {
+      id: 1,
+      live_fixture: null,
+      player_status: {
+        live_match: null,
+        fixture_lifecycle: { state: "finished", fixture_id: 214253 },
+        post_match_refresh: { active: false, completed: true, fixture_id: 214253 },
+        match_archive: []
+      }
+    },
+    original: {
+      live_fixture: { id: 214253, current_minute: 90, status: "finished" },
+      player_status: {
+        live_match: { status: "confirmed_start", current_status: "finished" },
+        fixture_lifecycle: { state: "live", fixture_id: 214253 },
+        post_match_refresh: { active: true, fixture_id: 214253 },
+        match_archive: []
+      }
+    },
+    readLatest: () => store.read(),
+    writeIfUnchanged: (payload, expectedUpdatedAt) => store.updateIfUnchanged(payload, expectedUpdatedAt)
+  });
+  assert.equal(saved.live_fixture, null);
+  assert.equal(saved.player_status.live_match, null);
+  assert.equal(store.snapshot().live_fixture, null);
+});
+
 test("a failed fixture source listing is surfaced instead of ignored", () => {
   const source = readFileSync(new URL("../lib/match-archive.ts", import.meta.url), "utf8");
   assert.match(source, /Club fixture source listing failed/);

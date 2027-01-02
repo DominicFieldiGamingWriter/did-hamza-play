@@ -17,12 +17,23 @@ function fieldValue(value: unknown): unknown {
   return value ?? null;
 }
 
+function canonical(value: unknown): unknown {
+  if (value === undefined) return null;
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>).sort().map((key) => [key, canonical((value as Record<string, unknown>)[key])])
+    );
+  }
+  return value;
+}
+
 function sameField(left: unknown, right: unknown): boolean {
-  return JSON.stringify(fieldValue(left)) === JSON.stringify(fieldValue(right));
+  return JSON.stringify(canonical(fieldValue(left))) === JSON.stringify(canonical(fieldValue(right)));
 }
 
 export function mergeOwnedField(original: unknown, intended: unknown, latest: unknown): unknown {
-  return sameField(intended, original) ? fieldValue(latest) : fieldValue(intended);
+  return sameField(latest, original) ? fieldValue(intended) : fieldValue(latest);
 }
 
 export async function saveRefreshPageConditionally(options: {
