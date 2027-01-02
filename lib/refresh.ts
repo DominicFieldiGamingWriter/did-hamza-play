@@ -2836,7 +2836,7 @@ export async function refreshPlayerPage(
   const forceReferenceRefresh = options.forceReferenceRefresh === true;
   await assertBsdApiCircuitClosed();
   const supabase = getSupabaseAdmin();
-  const { data: existingPageState, error: existingPageStateError } = await supabase.from("player_page").select("player_status, live_fixture, last_fixture").eq("id", 1).maybeSingle();
+  const { data: existingPageState, error: existingPageStateError } = await supabase.from("player_page").select("player_status, live_fixture, last_fixture, updated_at").eq("id", 1).maybeSingle();
   if (existingPageStateError) throw new Error(`Could not read existing page state: ${existingPageStateError.message}`);
   const existingPlayerStatus = existingPageState?.player_status && typeof existingPageState.player_status === "object" ? existingPageState.player_status : {};
   const existingPostMatchRefresh = existingPlayerStatus.post_match_refresh ?? null;
@@ -3559,10 +3559,11 @@ export async function refreshPlayerPage(
 
   const savedPayload = await saveRefreshPageConditionally({
     payload,
+    startedUpdatedAt: existingPageState?.updated_at ?? null,
     readLatest: async () => {
       const { data, error } = await supabase
         .from("player_page")
-        .select("player_status, updated_at")
+        .select("player_status, live_fixture, updated_at")
         .eq("id", 1)
         .maybeSingle();
       if (error) throw new Error(`Could not re-read page state: ${error.message}`);

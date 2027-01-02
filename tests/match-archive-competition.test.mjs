@@ -10,7 +10,7 @@ import {
   preferStoredMatchCompetition,
   replaceMatchRecord
 } from "../lib/match-record.ts";
-import { saveRefreshPageConditionally } from "../lib/refresh-archive-save.ts";
+import { saveRefreshPageConditionally, writeArchiveConditionally } from "../lib/refresh-archive-save.ts";
 
 const derbyLastFixture = {
   id: 214253,
@@ -139,25 +139,49 @@ test("a backfill saved between the refresh re-read and save is kept", async () =
   assert.ok(stored && incoming);
   let updatedAt = "2026-12-29T12:00:00.000Z";
   let archive = [{ ...stored, archivedAt: "2026-12-29T12:00:00.000Z" }];
+  let liveFixture = { id: 214253, status: "2nd_half" };
+  let liveMatch = { status: "confirmed_start" };
   let reads = 0;
+  const readLatest = async () => ({
+    player_status: { match_archive: archive, live_match: liveMatch },
+    live_fixture: liveFixture,
+    updated_at: updatedAt
+  });
+  const writeArchive = async (playerStatus, nextUpdatedAt, expectedUpdatedAt) => {
+    if (expectedUpdatedAt !== updatedAt) return false;
+    archive = playerStatus.match_archive;
+    liveMatch = playerStatus.live_match ?? liveMatch;
+    updatedAt = nextUpdatedAt;
+    return true;
+  };
   const saved = await saveRefreshPageConditionally({
     payload: {
       id: 1,
-      player_status: { match_archive: archive },
+      live_fixture: null,
+      player_status: { match_archive: archive, live_match: null },
       updated_at: "2026-12-29T12:30:00.000Z"
     },
+    startedUpdatedAt: updatedAt,
     readLatest: async () => {
       reads += 1;
-      const snapshot = { player_status: { match_archive: archive }, updated_at: updatedAt };
+      const snapshot = await readLatest();
       if (reads === 1) {
-        archive = [...archive, { ...incoming, archivedAt: "2026-12-29T12:10:00.000Z" }];
-        updatedAt = "2026-12-29T12:10:00.000Z";
+        const wrote = await writeArchiveConditionally({
+          records: [{ ...incoming, archivedAt: "2026-12-29T12:10:00.000Z" }],
+          readLatest,
+          writeIfUnchanged: writeArchive
+        });
+        assert.equal(wrote, true);
+        liveFixture = { id: 214253, status: "halftime" };
+        liveMatch = { status: "confirmed_start", current_status: "started" };
       }
       return snapshot;
     },
     writeIfUnchanged: async (payload, expectedUpdatedAt) => {
       if (expectedUpdatedAt !== updatedAt) return false;
       archive = payload.player_status.match_archive;
+      liveFixture = payload.live_fixture;
+      liveMatch = payload.player_status.live_match;
       updatedAt = payload.updated_at;
       return true;
     }
@@ -165,6 +189,8 @@ test("a backfill saved between the refresh re-read and save is kept", async () =
   assert.equal(reads, 2);
   assert.equal(saved.player_status.match_archive.some((match) => match.fixtureId === incoming.fixtureId), true);
   assert.equal(saved.player_status.match_archive.some((match) => match.fixtureId === stored.fixtureId), true);
+  assert.equal(saved.live_fixture.status, "halftime");
+  assert.equal(saved.player_status.live_match.current_status, "started");
 });
 test("a failed fixture source listing is surfaced instead of ignored", () => {
   const source = readFileSync(new URL("../lib/match-archive.ts", import.meta.url), "utf8");
