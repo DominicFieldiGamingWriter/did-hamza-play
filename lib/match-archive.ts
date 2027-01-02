@@ -32,6 +32,7 @@ import {
   uniqueMatches,
   type MatchRecord
 } from "./match-record";
+import { mergeRefreshArchiveRecords } from "./refresh-archive-save";
 import { PLAYER_NAME } from "./site";
 import { getSupabaseAdmin } from "./supabase";
 
@@ -427,13 +428,8 @@ async function listSeasonCandidates(options: {
 }
 
 export async function mergeRefreshArchive(snapshotArchive: unknown): Promise<MatchRecord[]> {
-  const snapshot = Array.isArray(snapshotArchive)
-    ? snapshotArchive
-      .map((row) => parseStoredMatchRecord(row))
-      .filter((record): record is MatchRecord => Boolean(record))
-    : [];
   const latest = await readStoredMatchesIncludingFriendlies();
-  return uniqueMatches([...snapshot, ...latest]);
+  return mergeRefreshArchiveRecords(snapshotArchive, latest);
 }
 
 export async function getMatchArchiveStatus() {

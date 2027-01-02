@@ -22,6 +22,7 @@ import { isNewConfirmedFixture } from "./facebook-post";
 import { publishHamzaFacebookMatchResult } from "./facebook";
 import { extractConfirmedStartingXI } from "./confirmed-starting-xi";
 import { mergeRefreshArchive, syncMatchArchiveFromRefresh } from "./match-archive";
+import { saveRefreshPageConditionally } from "./refresh-archive-save";
 import {
   getVerifiedBangladeshUpcomingFixtures,
   latestVerifiedBangladeshFinishedFixture,
@@ -3556,18 +3557,27 @@ export async function refreshPlayerPage(
       new Date().toISOString()
   };
 
-  const { error } =
-    await supabase
-      .from("player_page")
-      .upsert(
-        payload
-      );
-
-  if (error) {
-    throw new Error(
-      `Supabase error: ${error.message}`
-    );
-  }
+  const savedPayload = await saveRefreshPageConditionally({
+    payload,
+    readLatest: async () => {
+      const { data, error } = await supabase
+        .from("player_page")
+        .select("player_status, updated_at")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw new Error(`Could not re-read page state: ${error.message}`);
+      return data;
+    },
+    writeIfUnchanged: async (nextPayload, expectedUpdatedAt) => {
+      let update = supabase.from("player_page").update(nextPayload).eq("id", 1);
+      if (expectedUpdatedAt) update = update.eq("updated_at", expectedUpdatedAt);
+      const { data, error } = await update.select("id").maybeSingle();
+      if (error) throw new Error(`Supabase error: ${error.message}`);
+      return Boolean(data);
+    }
+  });
+  payload.updated_at = savedPayload.updated_at;
+  payload.player_status = savedPayload.player_status;
 
   try {
     await syncMatchArchiveFromRefresh({
