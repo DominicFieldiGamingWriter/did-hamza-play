@@ -312,6 +312,11 @@ function formatDate(
   ).format(parsed);
 }
 
+function sportsEventCompetitionName(fixture: any, resolved = ""): string {
+  if (Number(fixture?.league_id ?? fixture?.league?.id) === 39) return "FA Cup";
+  return fixtureCompetitionName(fixture) || resolved;
+}
+
 function fixtureCompetitionName(fixture: any): string {
   const candidates = [
     fixture?.league?.name,
@@ -1747,7 +1752,7 @@ export default async function Home() {
           {next ? (() => {
             const nextEvent = buildFixtureSportsEventJsonLd(
               next,
-              fixtureCompetitionName(next) || competitionNamesByLeagueId.get(Number(next?.league_id ?? next?.league?.id)) || ""
+              sportsEventCompetitionName(next, competitionNamesByLeagueId.get(Number(next?.league_id ?? next?.league?.id)) || "")
             );
             return nextEvent ? <JsonLd data={nextEvent} /> : null;
           })() : null}
@@ -1759,7 +1764,7 @@ export default async function Home() {
             {listedUpcomingFixtures.map((fixture: any) => {
               const event = buildFixtureSportsEventJsonLd(
                 fixture,
-                fixtureCompetitionName(fixture) || competitionNamesByLeagueId.get(Number(fixture?.league_id ?? fixture?.league?.id)) || ""
+                sportsEventCompetitionName(fixture, competitionNamesByLeagueId.get(Number(fixture?.league_id ?? fixture?.league?.id)) || "")
               );
               return event ? <JsonLd key={`sports-event-${fixture?.id ?? fixture?.event_id ?? fixtureCompetitionName(fixture)}`} data={event} /> : null;
             })}
