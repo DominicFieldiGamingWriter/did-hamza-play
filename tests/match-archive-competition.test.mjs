@@ -10,6 +10,7 @@ import {
   preferStoredMatchCompetition,
   replaceMatchRecord
 } from "../lib/match-record.ts";
+import { saveRefreshPageConditionally } from "../lib/refresh-archive-save.ts";
 
 const derbyLastFixture = {
   id: 214253,
@@ -128,6 +129,43 @@ test("repairing a stored match replaces the empty competition record", () => {
   assert.equal(merged[0].minutes, 81);
 });
 
+test("a backfill saved between the refresh re-read and save is kept", async () => {
+  const stored = buildMatchRecord({ fixture: derbyLastFixture, playerId: 6135, playerName: "Hamza Choudhury" });
+  const incoming = buildMatchRecord({
+    fixture: { ...derbyLastFixture, id: 214999, kickoff_at: "2026-12-30T15:00:00.000Z" },
+    playerId: 6135,
+    playerName: "Hamza Choudhury"
+  });
+  assert.ok(stored && incoming);
+  let updatedAt = "2026-12-29T12:00:00.000Z";
+  let archive = [{ ...stored, archivedAt: "2026-12-29T12:00:00.000Z" }];
+  let reads = 0;
+  const saved = await saveRefreshPageConditionally({
+    payload: {
+      id: 1,
+      player_status: { match_archive: archive },
+      updated_at: "2026-12-29T12:30:00.000Z"
+    },
+    readLatest: async () => {
+      reads += 1;
+      const snapshot = { player_status: { match_archive: archive }, updated_at: updatedAt };
+      if (reads === 1) {
+        archive = [...archive, { ...incoming, archivedAt: "2026-12-29T12:10:00.000Z" }];
+        updatedAt = "2026-12-29T12:10:00.000Z";
+      }
+      return snapshot;
+    },
+    writeIfUnchanged: async (payload, expectedUpdatedAt) => {
+      if (expectedUpdatedAt !== updatedAt) return false;
+      archive = payload.player_status.match_archive;
+      updatedAt = payload.updated_at;
+      return true;
+    }
+  });
+  assert.equal(reads, 2);
+  assert.equal(saved.player_status.match_archive.some((match) => match.fixtureId === incoming.fixtureId), true);
+  assert.equal(saved.player_status.match_archive.some((match) => match.fixtureId === stored.fixtureId), true);
+});
 test("a failed fixture source listing is surfaced instead of ignored", () => {
   const source = readFileSync(new URL("../lib/match-archive.ts", import.meta.url), "utf8");
   assert.match(source, /Club fixture source listing failed/);
