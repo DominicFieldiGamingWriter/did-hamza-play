@@ -1,7 +1,9 @@
+import { normaliseFixtureStatus } from "./fixture-lifecycle";
+
 const HAMZA_SITE_URL = "https://www.didhamzaplay.com/";
 const TROY_SITE_URL = "https://www.didtroyplay.com/";
 
-const FINAL_STATUSES = new Set(["finished", "complete", "completed", "fulltime", "ft", "afterextratime", "aet", "afterpenalties", "ap"]);
+const FINAL_STATUSES = new Set(["finished", "fulltime", "ft", "afterextratime", "aet", "afterpenalties", "ap"]);
 
 type FixtureLike = Record<string, any> | null | undefined;
 
@@ -11,8 +13,7 @@ function fixtureId(fixture: FixtureLike): number {
 }
 
 function fixtureStatus(fixture: FixtureLike): string {
-  return String(fixture?.status ?? fixture?.time?.status ?? fixture?.event_status ?? "")
-    .trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  return normaliseFixtureStatus(fixture);
 }
 
 function fixtureKickoff(fixture: FixtureLike): string | null {

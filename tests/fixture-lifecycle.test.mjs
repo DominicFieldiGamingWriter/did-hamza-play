@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getFixtureLifecycleState, isCancelledFixture, isFinalFixture, isLiveFixture, isFixtureInLineupWindow, isSelectionForFixtureInstance, wasFixtureCancelled, createPostMatchRefreshMonitor, isSameFixtureInstance, isAwaitingFinalStatus, getPostMatchRetryDelayMs, isPostMatchRetryDue, normaliseFixtureStatus, AWAITING_FINAL_AFTER_MS, EXTRA_TIME_AWAITING_FINAL_AFTER_MS } from "../lib/fixture-lifecycle.ts";
+import { getFixtureLifecycleState, isCancelledFixture, isFinalFixture, isLiveFixture, isFixtureInLineupWindow, isSelectionForFixtureInstance, wasFixtureCancelled, createPostMatchRefreshMonitor, isSameFixtureInstance, isAwaitingFinalStatus, getPostMatchRetryDelayMs, isPostMatchRetryDue, normaliseFixtureStatus, LIVE_FIXTURE_MAX_AGE_MS, AWAITING_FINAL_AFTER_MS, EXTRA_TIME_AWAITING_FINAL_AFTER_MS } from "../lib/fixture-lifecycle.ts";
 const now = Date.parse("2026-11-28T15:00:00Z");
 
 test("scheduled and team-sheet-confirmed are distinct states", () => {
@@ -18,8 +18,37 @@ test("period HT, 2T and FT advance a lagging provider status", () => {
   assert.equal(normaliseFixtureStatus({ status: "halftime", period: "2T" }), "2ndhalf");
   assert.equal(normaliseFixtureStatus({ status: "2nd_half", period: "FT" }), "finished");
   assert.equal(normaliseFixtureStatus({ status: "1st_half", period: "1T" }), "1sthalf");
-  assert.equal(isLiveFixture({ id: 214264, status: "1st_half", period: "HT", date: "2026-11-28T14:00:00Z" }), true);
+  assert.equal(isLiveFixture({ id: 214264, status: "1st_half", period: "HT", date: "2026-11-28T14:00:00Z" }, now), true);
   assert.equal(isFinalFixture({ id: 214264, status: "2nd_half", period: "FT", home_score: 0, away_score: 2 }, 214264), true);
+});
+test("FT period does not override stopped or extra-time statuses", () => {
+  for (const status of ["cancelled", "postponed", "abandoned", "suspended", "interrupted"]) {
+    assert.equal(normaliseFixtureStatus({ status, period: "FT" }), status);
+    assert.equal(isFinalFixture({ id: 214264, status, period: "FT", home_score: 1, away_score: 1 }, 214264), false);
+  }
+  assert.equal(normaliseFixtureStatus({ status: "extra_time", period: "FT" }), "extratime");
+  assert.equal(normaliseFixtureStatus({ status: "penalty_shootout", period: "FT" }), "penaltyshootout");
+  assert.equal(isFinalFixture({ id: 214264, status: "extra_time", period: "FT", home_score: 1, away_score: 1 }, 214264), false);
+  assert.equal(isLiveFixture({ id: 214264, status: "extra_time", period: "FT", date: "2026-11-28T14:00:00Z" }, now), true);
+});
+test("extra time, break, penalties, AET and AP map explicitly", () => {
+  assert.equal(normaliseFixtureStatus({ status: "2nd_half", period: "ET" }), "extratime");
+  assert.equal(normaliseFixtureStatus({ status: "extra_time", period: "BT" }), "extratimebreak");
+  assert.equal(normaliseFixtureStatus({ status: "extra_time", period: "PEN" }), "penaltyshootout");
+  assert.equal(normaliseFixtureStatus({ status: "extra_time", period: "AET" }), "afterextratime");
+  assert.equal(normaliseFixtureStatus({ status: "penalty_shootout", period: "AP" }), "afterpenalties");
+  assert.equal(isFinalFixture({ id: 214264, status: "extra_time", period: "AET", home_score: 2, away_score: 1 }, 214264), true);
+  assert.equal(isFinalFixture({ id: 214264, status: "penalty_shootout", period: "AP", home_score: 1, away_score: 1 }, 214264), true);
+  assert.equal(isFinalFixture({ id: 214264, status: "extra_time", home_score: 1, away_score: 1 }, 214264), false);
+});
+test("ordinary live status expires after 4 hours and extra time does not", () => {
+  assert.equal(LIVE_FIXTURE_MAX_AGE_MS, 4 * 60 * 60 * 1000);
+  const kickoff = "2026-11-28T10:59:00Z";
+  assert.equal(isLiveFixture({ id: 214184, status: "2nd_half", date: kickoff }, now), false);
+  assert.equal(isLiveFixture({ id: 214184, status: "2nd_half", date: "2026-11-28T11:01:00Z" }, now), true);
+  assert.equal(isLiveFixture({ id: 214184, status: "extra_time", date: kickoff }, now), true);
+  assert.equal(isLiveFixture({ id: 214184, status: "penalty_shootout", date: kickoff }, now), true);
+  assert.equal(isLiveFixture({ id: 214184, status: "extra_time", period: "BT", date: kickoff }, now), true);
 });
 test("final status requires actual scores and does not convert null to zero", () => {
   assert.equal(isFinalFixture({ id: 214184, status: "finished", home_score: 0, away_score: 1 }, 214184), true);

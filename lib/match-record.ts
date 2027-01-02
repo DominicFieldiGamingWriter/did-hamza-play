@@ -1,3 +1,5 @@
+import { normaliseFixtureStatus } from "./fixture-lifecycle";
+
 const PLAYER_NAME = "Hamza Choudhury";
 
 function normaliseTrackedPlayerName(value: any): string {
@@ -142,14 +144,13 @@ export type MatchRecord = {
   summary: string;
   hasAppearanceData: boolean;
   archiveVersion?: number;
+  archivedAt?: string;
 };
 
 export const MATCH_ARCHIVE_VERSION = 3;
 
 const FINAL_STATUSES = new Set([
   "finished",
-  "complete",
-  "completed",
   "fulltime",
   "ft",
   "afterextratime",
@@ -292,10 +293,7 @@ export function teamTypeOf(fixture: any): "club" | "national" | "other" {
 }
 
 export function isFinalFixture(fixture: any): boolean {
-  const status = String(fixture?.status ?? fixture?.time?.status ?? fixture?.event_status ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
+  const status = normaliseFixtureStatus(fixture);
   return FINAL_STATUSES.has(status) && scoreOf(fixture, "home") !== null && scoreOf(fixture, "away") !== null;
 }
 
@@ -816,11 +814,7 @@ export function buildMatchRecord(options: {
   const awayName = teamNameOf(fixture, "away");
   if (!fixtureId || !kickoffAt || !homeName || !awayName) return null;
   if (isClubFriendlyMatch(fixture)) return null;
-  if (!isFinalFixture(fixture) && fixture?.status !== "finished") {
-    const homeScore = scoreOf(fixture, "home");
-    const awayScore = scoreOf(fixture, "away");
-    if (homeScore === null || awayScore === null) return null;
-  }
+  if (!isFinalFixture(fixture)) return null;
 
   const incidents = Array.isArray(options.incidents)
     ? options.incidents
@@ -975,22 +969,35 @@ export function matchRecordKey(record: Pick<MatchRecord, "fixtureId" | "kickoffA
   return `${record.fixtureId}:${record.kickoffAt}`;
 }
 
+function archiveTimestamp(record: MatchRecord): number {
+  const stamped = typeof record.archivedAt === "string" ? Date.parse(record.archivedAt) : NaN;
+  return Number.isFinite(stamped) ? stamped : 0;
+}
+
+function archiveCompleteness(record: MatchRecord): number {
+  return (record.archiveVersion ?? 0) * 10
+    + (record.minutes != null ? 2 : 0)
+    + (String(record.competition ?? "").trim() ? 1 : 0);
+}
+
+export function preferNewerMatchRecord(current: MatchRecord, incoming: MatchRecord): MatchRecord {
+  const currentTime = archiveTimestamp(current);
+  const incomingTime = archiveTimestamp(incoming);
+  if (currentTime !== incomingTime) return incomingTime > currentTime ? incoming : current;
+  return archiveCompleteness(incoming) > archiveCompleteness(current) ? incoming : current;
+}
+
 export function uniqueMatches(matches: MatchRecord[]): MatchRecord[] {
-  const byKey = new Map<string, MatchRecord>();
+  const byFixture = new Map<number, MatchRecord>();
   for (const match of matches) {
-    byKey.set(matchRecordKey(match), match);
+    const existing = byFixture.get(match.fixtureId);
+    byFixture.set(match.fixtureId, existing ? preferNewerMatchRecord(existing, match) : match);
   }
-  return sortMatchesNewestFirst([...byKey.values()]);
+  return sortMatchesNewestFirst([...byFixture.values()]);
 }
 
 export function replaceMatchRecord(records: MatchRecord[], incoming: MatchRecord): MatchRecord[] {
-  return uniqueMatches([
-    ...records.filter((record) =>
-      record.fixtureId !== incoming.fixtureId &&
-      matchRecordKey(record) !== matchRecordKey(incoming)
-    ),
-    incoming
-  ]);
+  return uniqueMatches([...records, incoming]);
 }
 
 export function competitionLabel(record: { competition?: string | null } | null | undefined): string {

@@ -21,7 +21,7 @@ import { applyCanonicalLiveStatus, createPostMatchRefreshMonitor, getFixtureKick
 import { isNewConfirmedFixture } from "./facebook-post";
 import { publishHamzaFacebookMatchResult } from "./facebook";
 import { extractConfirmedStartingXI } from "./confirmed-starting-xi";
-import { syncMatchArchiveFromRefresh } from "./match-archive";
+import { mergeRefreshArchive, syncMatchArchiveFromRefresh } from "./match-archive";
 import {
   getVerifiedBangladeshUpcomingFixtures,
   latestVerifiedBangladeshFinishedFixture,
@@ -3546,7 +3546,7 @@ export async function refreshPlayerPage(
         nationalTeamEventDiagnostics,
 
       match_archive:
-        Array.isArray(existingPlayerStatus.match_archive) ? existingPlayerStatus.match_archive : [],
+        await mergeRefreshArchive(existingPlayerStatus.match_archive),
 
       player_odds:
         playerOdds

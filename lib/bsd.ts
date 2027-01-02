@@ -2,6 +2,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { assertBsdApiCircuitClosed, BsdApiCircuitOpenError, recordBsdApiRateLimit } from "./bsd-circuit-breaker";
 
 import { trackBsdApiRequest } from "./bsd-usage";
+import { normaliseFixtureStatus } from "./fixture-lifecycle";
 
 const BASE_URL =
   "https://sports.bzzoiro.com/api/v2";
@@ -1063,18 +1064,13 @@ function isCurrentlyLive(
     "halftime",
     "2ndhalf",
     "extratime",
+    "extratimebreak",
     "penaltyshootout",
     "overtime"
   ]);
 
-  const normalisedStatus =
-    status.replace(
-      /[^a-z0-9]+/g,
-      ""
-    );
-
   return liveStatuses.has(
-    normalisedStatus
+    normaliseFixtureStatus(fixture)
   );
 }
 
@@ -1154,11 +1150,15 @@ function isFreshLiveFixture(
    * additional guard against stale/corrupt
    * records carrying a live-like status.
    */
-  const maxAgeMs =
-    6 * 60 * 60 * 1000;
-
   const maxFutureMs =
     2 * 60 * 60 * 1000;
+  const status = normaliseFixtureStatus(fixture);
+  if (["extratime", "extratimebreak", "penaltyshootout", "overtime"].includes(status)) {
+    return timestamp <= now + maxFutureMs;
+  }
+
+  const maxAgeMs =
+    4 * 60 * 60 * 1000;
 
   return (
     timestamp >=
