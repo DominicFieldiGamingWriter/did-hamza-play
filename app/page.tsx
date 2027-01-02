@@ -21,6 +21,8 @@ import {
 import BrandHero from "./components/brand-hero";
 import CtaArrow from "./components/cta-arrow";
 import { homepagePlayerOddsSubtitle, homepagePlayerOddsTiles } from "../lib/player-odds-display";
+import JsonLd from "./components/json-ld";
+import { buildFixtureSportsEventJsonLd } from "../lib/sports-event-jsonld";
 
 const ODDS_AFFILIATE_URL: string | null = "https://bw-prm.com/ipl-2026-lite/?p=%2Fregistration%2F&s1=didhamzaplay&s2=hamza-bet-button&id=3tra"; // Add Hamza's own affiliate URL here when available.
 
@@ -1742,10 +1744,25 @@ export default async function Home() {
             fixtureHint={next ? { match: fixtureName(next), commence_time: nextDate } : null}
           />
 
+          {next ? (() => {
+            const nextEvent = buildFixtureSportsEventJsonLd(
+              next,
+              fixtureCompetitionName(next) || competitionNamesByLeagueId.get(Number(next?.league_id ?? next?.league?.id)) || ""
+            );
+            return nextEvent ? <JsonLd data={nextEvent} /> : null;
+          })() : null}
+
           <section className={`${styles.panel} ${styles.upcomingFixturesPanel}`}>
             <div className={styles.sectionTop}>
               <h2>Upcoming matches</h2>
             </div>
+            {listedUpcomingFixtures.map((fixture: any) => {
+              const event = buildFixtureSportsEventJsonLd(
+                fixture,
+                fixtureCompetitionName(fixture) || competitionNamesByLeagueId.get(Number(fixture?.league_id ?? fixture?.league?.id)) || ""
+              );
+              return event ? <JsonLd key={`sports-event-${fixture?.id ?? fixture?.event_id ?? fixtureCompetitionName(fixture)}`} data={event} /> : null;
+            })}
 
             <div className={styles.fixtureGroup}>
               <div className={styles.groupTitle}><span className={styles.groupDot} /> CLUB FIXTURES</div>

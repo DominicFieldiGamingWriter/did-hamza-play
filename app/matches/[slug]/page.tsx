@@ -11,7 +11,8 @@ import {
   neighboringMatches,
   relatedMatches
 } from "../../../lib/match-record";
-import { absoluteUrl, ogImages, PLAYER_NAME, SITE_NAME } from "../../../lib/site";
+import { absoluteUrl, ogImages, SITE_NAME } from "../../../lib/site";
+import { buildSportsEventJsonLd } from "../../../lib/sports-event-jsonld";
 import styles from "../../seo.module.css";
 
 export const revalidate = 60;
@@ -77,27 +78,19 @@ export default async function MatchPage({ params }: PageProps) {
   const { previous, next } = neighboringMatches(matches, match.slug);
   const related = relatedMatches(matches, match, 3);
   const matchUrl = absoluteUrl(`/matches/${match.slug}`);
+  const sportsEvent = buildSportsEventJsonLd({
+    homeName: match.homeName,
+    awayName: match.awayName,
+    kickoffAt: match.kickoffAt,
+    competition: match.competition,
+    url: matchUrl,
+    completed: true,
+    national: match.teamType === "national"
+  });
 
   return (
     <SeoShell current="/matches" footerCurrent={`/matches/${match.slug}`}>
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "SportsEvent",
-          name: `${match.homeName} vs ${match.awayName}`,
-          startDate: match.kickoffAt,
-          eventStatus: "https://schema.org/EventCompleted",
-          sport: "Football",
-          url: matchUrl,
-          description: match.summary,
-          homeTeam: { "@type": "SportsTeam", name: match.homeName },
-          awayTeam: { "@type": "SportsTeam", name: match.awayName },
-          competitor: {
-            "@type": "Person",
-            name: PLAYER_NAME
-          }
-        }}
-      />
+      {sportsEvent ? <JsonLd data={sportsEvent} /> : null}
       <JsonLd
         data={{
           "@context": "https://schema.org",
