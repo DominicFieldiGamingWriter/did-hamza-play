@@ -449,75 +449,205 @@ function sortEventsByKickoff(events: PropLineEvent[]): PropLineEvent[] {
   });
 }
 
-async function propLineGet(path: string, apiKey: string): Promise<any | null> {
+const PROPLINE_TIMEOUT_MS = 15_000;
+const HOUR_MS = 60 * 60 * 1000;
+const DISCOVERY_FALLBACK_MS = 12 * HOUR_MS;
+
+export type PlayerOddsRefreshRecord = {
+  fixture: {
+    id: string | null;
+    kickoff: string | null;
+    home: string | null;
+    away: string | null;
+  } | null;
+  event_id: string | null;
+  sport_key: string | null;
+  last_attempt_at: string | null;
+  backoff_until: string | null;
+  rediscover: boolean;
+  daily_used: number | null;
+  daily_remaining: number | null;
+  daily_reset: string | null;
+  last_outcome: string | null;
+};
+
+type PropLineResponse = {
+  status: number;
+  payload: any;
+  headers: Headers;
+};
+
+class PropLineRequestError extends Error {
+  status: number;
+  retryAfterMs: number | null;
+  dailyRemaining: number | null;
+  dailyReset: string | null;
+
+  constructor(status: number, retryAfterMs: number | null, dailyRemaining: number | null, dailyReset: string | null) {
+    super(`PropLine request failed with HTTP ${status}.`);
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+    this.dailyRemaining = dailyRemaining;
+    this.dailyReset = dailyReset;
+  }
+}
+
+function headerNumber(headers: Headers, name: string): number | null {
+  const raw = headers.get(name);
+  if (raw === null || raw.trim() === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+function nextUtcMidnight(now: number): string {
+  const date = new Date(now);
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1)).toISOString();
+}
+
+function retryAfterMs(headers: Headers, now: number): number | null {
+  const raw = headers.get("retry-after");
+  if (!raw) return null;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const at = Date.parse(raw);
+  if (!Number.isFinite(at)) return null;
+  return Math.max(0, at - now);
+}
+
+function readQuota(headers: Headers) {
+  return {
+    daily_used: headerNumber(headers, "x-daily-used"),
+    daily_remaining: headerNumber(headers, "x-daily-remaining"),
+    daily_reset: headers.get("x-daily-reset")
+  };
+}
+
+export function parsePlayerOddsRefresh(value: unknown): PlayerOddsRefreshRecord {
+  const record = value && typeof value === "object" ? value as Record<string, any> : {};
+  const fixture = record.fixture && typeof record.fixture === "object" ? record.fixture : null;
+  return {
+    fixture: fixture ? {
+      id: fixture.id == null ? null : String(fixture.id),
+      kickoff: typeof fixture.kickoff === "string" ? fixture.kickoff : null,
+      home: typeof fixture.home === "string" ? fixture.home : null,
+      away: typeof fixture.away === "string" ? fixture.away : null
+    } : null,
+    event_id: record.event_id == null ? null : String(record.event_id),
+    sport_key: typeof record.sport_key === "string" ? record.sport_key : null,
+    last_attempt_at: typeof record.last_attempt_at === "string" ? record.last_attempt_at : null,
+    backoff_until: typeof record.backoff_until === "string" ? record.backoff_until : null,
+    rediscover: record.rediscover === true,
+    daily_used: Number.isFinite(Number(record.daily_used)) ? Number(record.daily_used) : null,
+    daily_remaining: Number.isFinite(Number(record.daily_remaining)) ? Number(record.daily_remaining) : null,
+    daily_reset: typeof record.daily_reset === "string" ? record.daily_reset : null,
+    last_outcome: typeof record.last_outcome === "string" ? record.last_outcome : null
+  };
+}
+
+export function oddsRefreshIntervalMs(kickoff: string | null, now: number): number {
+  const kickoffMs = eventTimestamp(kickoff);
+  if (kickoffMs <= 0) return DISCOVERY_FALLBACK_MS;
+  const hours = (kickoffMs - now) / HOUR_MS;
+  if (hours > 48) return 12 * HOUR_MS;
+  if (hours > 6) return 6 * HOUR_MS;
+  return HOUR_MS;
+}
+
+function fixtureRecord(fixture: any): PlayerOddsRefreshRecord["fixture"] {
+  const parsed = preferredFixtureFromUnknown(fixture);
+  if (!parsed) return null;
+  const id = fixture?.id ?? fixture?.event_id ?? null;
+  return {
+    id: id == null ? null : String(id),
+    kickoff: parsed.kickoff ?? null,
+    home: parsed.home ?? null,
+    away: parsed.away ?? null
+  };
+}
+
+function storedOddsMatchFixture(odds: StoredPlayerOdds | null, fixture: PreferredFixture | null, sportKeys: string[]): boolean {
+  if (!odds || !fixture || !odds.event_id || !odds.sport_key || !sportKeys.includes(odds.sport_key)) return false;
+  const oddsTime = eventTimestamp(odds.commence_time);
+  const fixtureTime = eventTimestamp(fixture.kickoff ?? null);
+  if (oddsTime <= 0 || fixtureTime <= 0) return false;
+  return Math.abs(oddsTime - fixtureTime) <= SAME_FIXTURE_WINDOW_MS;
+}
+
+function mergePartialMarkets(
+  previous: StoredPlayerOdds | null,
+  next: StoredPlayerOdds
+): StoredPlayerOdds {
+  if (!previous) return next;
+  const markets = { ...next.markets };
+  for (const key of PROPLINE_MARKET_KEYS) {
+    if (!markets[key] && previous.markets[key]) markets[key] = previous.markets[key];
+  }
+  return { ...next, markets };
+}
+
+function nextClubFixtureFromStored(fixtures: unknown, teamType = "club"): any | null {
+  if (!Array.isArray(fixtures)) return null;
+  const now = Date.now();
+  return fixtures.find((fixture) => {
+    if (!fixture || typeof fixture !== "object") return false;
+    if (fixture.tracked_team_type && fixture.tracked_team_type !== teamType) return false;
+    const kickoff = preferredFixtureFromUnknown(fixture)?.kickoff;
+    const kickoffMs = eventTimestamp(kickoff);
+    return kickoffMs > now;
+  }) ?? null;
+}
+
+async function propLineGet(path: string, apiKey: string): Promise<PropLineResponse> {
   const url = new URL(`${PROPLINE_BASE_URL}${path}`);
   const response = await fetch(url, {
     headers: {
       Accept: "application/json",
       "X-API-Key": apiKey
     },
-    cache: "no-store"
+    cache: "no-store",
+    signal: AbortSignal.timeout(PROPLINE_TIMEOUT_MS)
   });
 
   if (response.status === 404 || response.status === 422) {
-    return null;
+    return { status: response.status, payload: null, headers: response.headers };
   }
 
   if (!response.ok) {
-    throw new Error(`PropLine request failed with HTTP ${response.status}.`);
+    const quota = readQuota(response.headers);
+    throw new PropLineRequestError(
+      response.status,
+      retryAfterMs(response.headers, Date.now()),
+      quota.daily_remaining,
+      quota.daily_reset
+    );
   }
 
-  return response.json();
+  return { status: response.status, payload: await response.json(), headers: response.headers };
 }
 
-async function listUpcomingTeamEvents(
+async function discoverMatchingEvent(
   target: PropLinePlayerTarget,
-  apiKey: string
-): Promise<PropLineEvent[]> {
-  const now = Date.now() - 30 * 60 * 1000;
-  const events: PropLineEvent[] = [];
-
+  apiKey: string,
+  preferredFixture: PreferredFixture | null,
+  quota: { daily_used: number | null; daily_remaining: number | null; daily_reset: string | null }
+): Promise<PropLineEvent | null> {
+  const now = Date.now();
   for (const sportKey of target.sportKeys) {
-    try {
-      const payload = await propLineGet(`/sports/${encodeURIComponent(sportKey)}/events`, apiKey);
-      for (const raw of asArray(payload)) {
-        const event = parseEvent(raw, sportKey);
-        if (!event || !eventInvolvesTeam(event, target.teamAliases)) continue;
-        const kickoff = eventTimestamp(event.commence_time);
-        if (kickoff > 0 && kickoff < now) continue;
-        events.push(event);
-      }
-    } catch (error) {
-      console.error("PROPLINE_EVENTS_FAILED", {
-        sport_key: sportKey,
-        error: error instanceof Error ? error.message : "Unknown PropLine events error."
-      });
+    const response = await propLineGet(`/sports/${encodeURIComponent(sportKey)}/events`, apiKey);
+    Object.assign(quota, readQuota(response.headers));
+    const matches: PropLineEvent[] = [];
+    for (const raw of asArray(response.payload)) {
+      const event = parseEvent(raw, sportKey);
+      if (!event || !eventInvolvesTeam(event, target.teamAliases)) continue;
+      const kickoff = eventTimestamp(event.commence_time);
+      if (kickoff > 0 && kickoff < now) continue;
+      if (preferredFixture && !fixtureMatchesEvent(event, preferredFixture, target.teamAliases)) continue;
+      matches.push(event);
     }
+    const matched = sortEventsByKickoff(matches)[0] ?? null;
+    if (matched) return matched;
   }
-
-  const unique = new Map<string, PropLineEvent>();
-  for (const event of events) {
-    unique.set(`${event.sport_key}:${event.id}`, event);
-  }
-  return sortEventsByKickoff([...unique.values()]);
-}
-
-function selectCandidateEvents(
-  events: PropLineEvent[],
-  target: PropLinePlayerTarget,
-  preferredFixture: PreferredFixture | null
-): PropLineEvent[] {
-  if (events.length === 0) return [];
-
-  if (preferredFixture) {
-    const matched = events.filter((event) => fixtureMatchesEvent(event, preferredFixture, target.teamAliases));
-    if (matched.length > 0) {
-      const remaining = events.filter((event) => !matched.includes(event));
-      return [...matched, ...remaining];
-    }
-  }
-
-  return events;
+  return null;
 }
 
 function buildStoredPlayerOdds(
@@ -543,62 +673,179 @@ function buildStoredPlayerOdds(
   };
 }
 
-export async function fetchAggregatedPlayerOdds(
-  target: PropLinePlayerTarget,
-  preferredFixture?: any
-): Promise<StoredPlayerOdds | null> {
-  const apiKey = String(process.env.PROPLINE_API_KEY ?? "").trim();
-  if (!apiKey) return null;
-
-  const events = await listUpcomingTeamEvents(target, apiKey);
-  const candidates = selectCandidateEvents(
-    events,
-    target,
-    preferredFixtureFromUnknown(preferredFixture)
-  );
-  if (candidates.length === 0) return null;
-
-  for (const event of candidates) {
-    try {
-      const oddsPayload = await propLineGet(
-        `/sports/${encodeURIComponent(event.sport_key)}/events/${encodeURIComponent(event.id)}/odds?markets=${PROPLINE_MARKETS}`,
-        apiKey
-      );
-      const stored = buildStoredPlayerOdds(event, oddsPayload, target.playerAliases);
-      if (stored) return stored;
-    } catch (error) {
-      console.error("PROPLINE_ODDS_FAILED", {
-        sport_key: event.sport_key,
-        event_id: event.id,
-        error: error instanceof Error ? error.message : "Unknown PropLine odds error."
-      });
-    }
-  }
-
-  return null;
+function keepOddsForFixture(previousValue: unknown, fixture: PreferredFixture | null): StoredPlayerOdds | null {
+  const previous = parseStoredPlayerOdds(previousValue);
+  if (!previous || !fixture) return null;
+  const hint = {
+    commence_time: fixture.kickoff ?? null,
+    match: [fixture.home, fixture.away].filter(Boolean).join(" vs ")
+  };
+  return isSamePlayerOddsFixture(previous, hint) ? previous : null;
 }
 
 export async function refreshStoredPlayerOdds(options: {
   target: PropLinePlayerTarget;
   previous: unknown;
+  previousRefresh?: unknown;
   preferredFixture?: any;
-}): Promise<StoredPlayerOdds | null> {
-  const fixtureHint = preferredFixtureFromUnknown(options.preferredFixture);
-  const hint = fixtureHint
-    ? {
-        commence_time: fixtureHint.kickoff ?? null,
-        match: [fixtureHint.home, fixtureHint.away].filter(Boolean).join(" vs ")
-      }
-    : null;
+  storedFixtures?: unknown;
+  fixtureListOk?: boolean;
+  now?: number;
+}): Promise<{ odds: StoredPlayerOdds | null; refresh: PlayerOddsRefreshRecord }> {
+  const now = options.now ?? Date.now();
+  const previousRefresh = parsePlayerOddsRefresh(options.previousRefresh);
+  const fixtureListOk = options.fixtureListOk !== false;
+  let preferred = options.preferredFixture ?? null;
+  if (!fixtureListOk) {
+    preferred = nextClubFixtureFromStored(options.storedFixtures) ?? preferred;
+  }
+  const fixture = preferredFixtureFromUnknown(preferred);
+  const fixtureInfo = fixtureRecord(preferred);
+  const previousOdds = parseStoredPlayerOdds(options.previous);
+  const keptOdds = keepOddsForFixture(options.previous, fixture);
+  const baseRecord = (outcome: string, extra: Partial<PlayerOddsRefreshRecord> = {}): PlayerOddsRefreshRecord => ({
+    ...previousRefresh,
+    fixture: fixtureInfo,
+    last_outcome: outcome,
+    ...extra
+  });
+
+  if (fixtureListOk && !fixture) {
+    return { odds: null, refresh: baseRecord("no_supported_fixture", { last_attempt_at: previousRefresh.last_attempt_at }) };
+  }
+
+  const kickoff = fixture?.kickoff ?? null;
+  const interval = !fixtureListOk && !fixture ? DISCOVERY_FALLBACK_MS : oddsRefreshIntervalMs(kickoff, now);
+  const backoffUntil = eventTimestamp(previousRefresh.backoff_until);
+  const lastAttempt = eventTimestamp(previousRefresh.last_attempt_at);
+  const remaining = previousRefresh.daily_remaining;
+  const hoursToKickoff = kickoff ? (eventTimestamp(kickoff) - now) / HOUR_MS : null;
+
+  if (backoffUntil > now) {
+    return { odds: keptOdds, refresh: previousRefresh };
+  }
+  if (remaining !== null && remaining <= 0) {
+    return {
+      odds: keptOdds,
+      refresh: baseRecord("daily_cap", { backoff_until: previousRefresh.daily_reset ?? nextUtcMidnight(now) })
+    };
+  }
+  if (remaining !== null && remaining <= 200 && hoursToKickoff !== null && hoursToKickoff > 48) {
+    return { odds: keptOdds, refresh: baseRecord("quota_skip_far_fixture") };
+  }
+  if (lastAttempt > 0 && now - lastAttempt < interval) {
+    return { odds: keptOdds, refresh: previousRefresh };
+  }
+
+  const apiKey = String(process.env.PROPLINE_API_KEY ?? "").trim();
+  if (!apiKey) {
+    return { odds: keptOdds, refresh: baseRecord("missing_key") };
+  }
+
+  const quota = {
+    daily_used: previousRefresh.daily_used,
+    daily_remaining: previousRefresh.daily_remaining,
+    daily_reset: previousRefresh.daily_reset
+  };
+  const attemptedAt = new Date(now).toISOString();
 
   try {
-    const fetched = await fetchAggregatedPlayerOdds(options.target, options.preferredFixture);
-    return preservePlayerOdds(options.previous, fetched, hint ?? fetched);
+    let event: PropLineEvent | null = null;
+    const canUseStoredEvent = !previousRefresh.rediscover && storedOddsMatchFixture(previousOdds, fixture, options.target.sportKeys);
+    if (canUseStoredEvent && previousOdds) {
+      event = {
+        id: previousOdds.event_id,
+        sport_key: previousOdds.sport_key,
+        home_team: previousOdds.match.split(" vs ")[0] ?? "",
+        away_team: previousOdds.match.split(" vs ")[1] ?? "",
+        commence_time: previousOdds.commence_time
+      };
+    } else {
+      event = await discoverMatchingEvent(options.target, apiKey, fixture, quota);
+    }
+
+    if (!event) {
+      return {
+        odds: keptOdds,
+        refresh: baseRecord("no_matching_event", {
+          last_attempt_at: attemptedAt,
+          rediscover: false,
+          backoff_until: null,
+          ...quota
+        })
+      };
+    }
+
+    const oddsResponse = await propLineGet(
+      `/sports/${encodeURIComponent(event.sport_key)}/events/${encodeURIComponent(event.id)}/odds?markets=${PROPLINE_MARKETS}`,
+      apiKey
+    );
+    Object.assign(quota, readQuota(oddsResponse.headers));
+
+    if (oddsResponse.status === 404 && canUseStoredEvent) {
+      return {
+        odds: keptOdds,
+        refresh: baseRecord("stored_event_missing", {
+          last_attempt_at: attemptedAt,
+          rediscover: true,
+          event_id: event.id,
+          sport_key: event.sport_key,
+          backoff_until: null,
+          ...quota
+        })
+      };
+    }
+
+    const fetched = oddsResponse.payload ? buildStoredPlayerOdds(event, oddsResponse.payload, options.target.playerAliases) : null;
+    if (!fetched) {
+      return {
+        odds: keptOdds,
+        refresh: baseRecord("empty_odds", {
+          last_attempt_at: attemptedAt,
+          rediscover: false,
+          event_id: event.id,
+          sport_key: event.sport_key,
+          backoff_until: null,
+          ...quota
+        })
+      };
+    }
+
+    const merged = mergePartialMarkets(keptOdds, fetched);
+    return {
+      odds: merged,
+      refresh: baseRecord("updated", {
+        last_attempt_at: attemptedAt,
+        rediscover: false,
+        event_id: merged.event_id,
+        sport_key: merged.sport_key,
+        backoff_until: null,
+        ...quota
+      })
+    };
   } catch (error) {
+    const requestError = error instanceof PropLineRequestError ? error : null;
+    const stop = requestError && (requestError.status === 401 || requestError.status === 403 || requestError.status === 429 || requestError.status >= 500);
+    let backoffUntilIso: string | null = null;
+    if (stop && requestError) {
+      const dailyCap = requestError.status === 429 && (requestError.dailyRemaining === 0 || requestError.dailyRemaining === null && remaining === 0);
+      if (dailyCap || requestError.dailyRemaining === 0) backoffUntilIso = requestError.dailyReset ?? nextUtcMidnight(now);
+      else if (requestError.retryAfterMs !== null) backoffUntilIso = new Date(now + requestError.retryAfterMs).toISOString();
+      else backoffUntilIso = new Date(now + interval).toISOString();
+    }
     console.error("PROPLINE_PLAYER_ODDS_REFRESH_FAILED", {
       player: options.target.playerName,
       error: error instanceof Error ? error.message : "Unknown PropLine refresh error."
     });
-    return preservePlayerOdds(options.previous, null, hint);
+    return {
+      odds: keptOdds,
+      refresh: baseRecord(stop ? "backoff" : "failed", {
+        last_attempt_at: attemptedAt,
+        backoff_until: backoffUntilIso,
+        daily_remaining: requestError?.dailyRemaining ?? quota.daily_remaining,
+        daily_reset: requestError?.dailyReset ?? quota.daily_reset,
+        daily_used: quota.daily_used
+      })
+    };
   }
 }

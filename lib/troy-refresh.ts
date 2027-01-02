@@ -267,7 +267,7 @@ export async function runTroyRefresh() {
       const supabase = getSupabaseAdmin();
       const { data: previous, error: previousError } = await supabase
         .from("troy_player_page")
-        .select("player_status,last_fixture")
+        .select("player_status,last_fixture,next_fixtures")
         .eq("id", 1)
         .maybeSingle();
       if (previousError) throw previousError;
@@ -351,12 +351,16 @@ export async function runTroyRefresh() {
         ? oldPlayerStatus.next_match
         : baseAvailability;
 
-      const nextClubFixture = nextFixtures.find((fixture) => fixture?.tracked_team_type === "club") ?? nextFixture;
-      const playerOdds = await refreshStoredPlayerOdds({
+      const nextClubFixture = nextFixtures.find((fixture) => fixture?.tracked_team_type === "club") ?? null;
+      const playerOddsResult = await refreshStoredPlayerOdds({
         target: TROY_PROPLINE_TARGET,
         previous: oldPlayerStatus.player_odds ?? null,
-        preferredFixture: nextClubFixture
+        previousRefresh: oldPlayerStatus.player_odds_refresh ?? null,
+        preferredFixture: nextClubFixture,
+        storedFixtures: previous?.next_fixtures ?? null,
+        fixtureListOk: true
       });
+      const playerOdds = playerOddsResult.odds;
 
       const playerStatus = {
         ...oldPlayerStatus,
@@ -364,6 +368,7 @@ export async function runTroyRefresh() {
         next_match: nextStatus,
         live_match: liveStatus?.status ?? null,
         player_odds: playerOdds,
+        player_odds_refresh: playerOddsResult.refresh,
         refreshed_at: new Date().toISOString()
       };
 

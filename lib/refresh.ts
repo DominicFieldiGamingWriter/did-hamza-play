@@ -3456,12 +3456,16 @@ export async function refreshPlayerPage(
     : previousLifecycle;
   const nextClubFixture =
     mergedUpcoming.find((fixture) => fixture?.tracked_team_type === "club") ??
-    nextFixture;
-  const playerOdds = await refreshStoredPlayerOdds({
+    null;
+  const playerOddsResult = await refreshStoredPlayerOdds({
     target: HAMZA_PROPLINE_TARGET,
     previous: existingPlayerStatus.player_odds ?? null,
-    preferredFixture: nextClubFixture
+    previousRefresh: existingPlayerStatus.player_odds_refresh ?? null,
+    preferredFixture: nextClubFixture,
+    storedFixtures: existingPageState?.next_fixtures ?? null,
+    fixtureListOk: true
   });
+  const playerOdds = playerOddsResult.odds;
   const fullRefreshAt = new Date().toISOString();
   const payload = {
     last_full_refresh_at: fullRefreshAt,
@@ -3550,7 +3554,10 @@ export async function refreshPlayerPage(
         await mergeRefreshArchive(existingPlayerStatus.match_archive),
 
       player_odds:
-        playerOdds
+        playerOdds,
+
+      player_odds_refresh:
+        playerOddsResult.refresh
     },
 
     updated_at:
