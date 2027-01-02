@@ -32,7 +32,7 @@ import {
   uniqueMatches,
   type MatchRecord
 } from "./match-record";
-import { mergeRefreshArchiveRecords } from "./refresh-archive-save";
+import { mergeRefreshArchiveRecords, writeArchiveConditionally } from "./refresh-archive-save";
 import { PLAYER_NAME } from "./site";
 import { getSupabaseAdmin } from "./supabase";
 
@@ -139,24 +139,30 @@ async function readTableRows(): Promise<MatchRecord[]> {
 }
 
 async function writePlayerStatusArchive(records: MatchRecord[]): Promise<boolean> {
-  const page = await readPlayerPage();
-  if (!page) return false;
-  const playerStatus = page.player_status && typeof page.player_status === "object" ? page.player_status : {};
-  const latest = archiveFromPlayerStatus(playerStatus);
-  const { error } = await getSupabaseAdmin()
-    .from("player_page")
-    .update({
-      player_status: {
-        ...playerStatus,
-        match_archive: uniqueMatches([...latest, ...records])
+  try {
+    const saved = await writeArchiveConditionally({
+      records,
+      readLatest: async () => readPlayerPage(),
+      writeIfUnchanged: async (playerStatus, updatedAt, expectedUpdatedAt) => {
+        let update = getSupabaseAdmin()
+          .from("player_page")
+          .update({ player_status: playerStatus, updated_at: updatedAt })
+          .eq("id", 1);
+        if (expectedUpdatedAt) update = update.eq("updated_at", expectedUpdatedAt);
+        const { data, error } = await update.select("id").maybeSingle();
+        if (error) {
+          console.error("Match archive player_status write failed:", error);
+          return false;
+        }
+        return Boolean(data);
       }
-    })
-    .eq("id", 1);
-  if (error) {
+    });
+    if (!saved) console.error("Match archive player_status write conflicted with a concurrent player_page update.");
+    return saved;
+  } catch (error) {
     console.error("Match archive player_status write failed:", error);
     return false;
   }
-  return true;
 }
 
 async function upsertMatchRecord(record: MatchRecord, existing: MatchRecord[]): Promise<boolean> {
