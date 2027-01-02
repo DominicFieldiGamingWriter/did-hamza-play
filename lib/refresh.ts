@@ -2836,7 +2836,7 @@ export async function refreshPlayerPage(
   const forceReferenceRefresh = options.forceReferenceRefresh === true;
   await assertBsdApiCircuitClosed();
   const supabase = getSupabaseAdmin();
-  const { data: existingPageState, error: existingPageStateError } = await supabase.from("player_page").select("player_status, live_fixture, last_fixture, updated_at").eq("id", 1).maybeSingle();
+  const { data: existingPageState, error: existingPageStateError } = await supabase.from("player_page").select("player_status, live_fixture, last_fixture, next_fixtures, last_full_refresh_at, last_fixture_discovery_at, updated_at").eq("id", 1).maybeSingle();
   if (existingPageStateError) throw new Error(`Could not read existing page state: ${existingPageStateError.message}`);
   const existingPlayerStatus = existingPageState?.player_status && typeof existingPageState.player_status === "object" ? existingPageState.player_status : {};
   const existingPostMatchRefresh = existingPlayerStatus.post_match_refresh ?? null;
@@ -3561,12 +3561,16 @@ export async function refreshPlayerPage(
     payload,
     original: {
       live_fixture: existingPageState?.live_fixture ?? null,
+      last_fixture: existingPageState?.last_fixture ?? null,
+      next_fixtures: existingPageState?.next_fixtures ?? null,
+      last_full_refresh_at: existingPageState?.last_full_refresh_at ?? null,
+      last_fixture_discovery_at: existingPageState?.last_fixture_discovery_at ?? null,
       player_status: existingPlayerStatus
     },
     readLatest: async () => {
       const { data, error } = await supabase
         .from("player_page")
-        .select("player_status, live_fixture, updated_at")
+        .select("player_status, live_fixture, last_fixture, next_fixtures, last_full_refresh_at, last_fixture_discovery_at, updated_at")
         .eq("id", 1)
         .maybeSingle();
       if (error) throw new Error(`Could not re-read page state: ${error.message}`);
@@ -3583,6 +3587,8 @@ export async function refreshPlayerPage(
   payload.updated_at = savedPayload.updated_at;
   payload.player_status = savedPayload.player_status;
   payload.live_fixture = savedPayload.live_fixture;
+  payload.last_fixture = savedPayload.last_fixture;
+  payload.next_fixtures = savedPayload.next_fixtures;
 
   try {
     await syncMatchArchiveFromRefresh({
