@@ -15,7 +15,6 @@ type PageSnapshot = {
 
 export async function saveRefreshPageConditionally(options: {
   payload: any;
-  startedUpdatedAt?: string | null;
   readLatest: () => Promise<PageSnapshot | null>;
   writeIfUnchanged: (payload: any, expectedUpdatedAt: string | null) => Promise<boolean>;
 }): Promise<any> {
@@ -23,15 +22,12 @@ export async function saveRefreshPageConditionally(options: {
     const latest = await options.readLatest();
     if (!latest) throw new Error("Player page row is missing.");
     const latestStatus = latest.player_status && typeof latest.player_status === "object" ? latest.player_status : {};
-    const pageChanged = Boolean(options.startedUpdatedAt) && latest.updated_at !== options.startedUpdatedAt;
     const mergedPayload = {
       ...options.payload,
-      live_fixture: pageChanged || attempt > 0 ? (latest.live_fixture ?? options.payload.live_fixture ?? null) : options.payload.live_fixture,
+      live_fixture: latest.live_fixture ?? null,
       player_status: {
         ...options.payload.player_status,
-        live_match: pageChanged || attempt > 0
-          ? (latestStatus.live_match ?? options.payload.player_status?.live_match ?? null)
-          : options.payload.player_status?.live_match,
+        live_match: latestStatus.live_match ?? null,
         match_archive: mergeRefreshArchiveRecords(
           options.payload?.player_status?.match_archive,
           latestStatus.match_archive

@@ -129,6 +129,28 @@ test("repairing a stored match replaces the empty competition record", () => {
   assert.equal(merged[0].minutes, 81);
 });
 
+function createPlayerPageStore(initial) {
+  let row = structuredClone(initial);
+  return {
+    async read() {
+      return structuredClone(row);
+    },
+    async updateIfUnchanged(patch, expectedUpdatedAt) {
+      if (expectedUpdatedAt && row.updated_at !== expectedUpdatedAt) return false;
+      row = {
+        ...row,
+        ...patch,
+        player_status: patch.player_status ?? row.player_status,
+        updated_at: patch.updated_at ?? row.updated_at
+      };
+      return true;
+    },
+    snapshot() {
+      return structuredClone(row);
+    }
+  };
+}
+
 test("a backfill saved between the refresh re-read and save is kept", async () => {
   const stored = buildMatchRecord({ fixture: derbyLastFixture, playerId: 6135, playerName: "Hamza Choudhury" });
   const incoming = buildMatchRecord({
@@ -137,60 +159,80 @@ test("a backfill saved between the refresh re-read and save is kept", async () =
     playerName: "Hamza Choudhury"
   });
   assert.ok(stored && incoming);
-  let updatedAt = "2026-12-29T12:00:00.000Z";
-  let archive = [{ ...stored, archivedAt: "2026-12-29T12:00:00.000Z" }];
-  let liveFixture = { id: 214253, status: "2nd_half" };
-  let liveMatch = { status: "confirmed_start" };
-  let reads = 0;
-  const readLatest = async () => ({
-    player_status: { match_archive: archive, live_match: liveMatch },
-    live_fixture: liveFixture,
-    updated_at: updatedAt
+  const store = createPlayerPageStore({
+    live_fixture: { id: 214253, status: "2nd_half" },
+    player_status: {
+      live_match: { status: "confirmed_start" },
+      match_archive: [{ ...stored, archivedAt: "2026-12-29T12:00:00.000Z" }]
+    },
+    updated_at: "2026-12-29T12:00:00.000Z"
   });
-  const writeArchive = async (playerStatus, nextUpdatedAt, expectedUpdatedAt) => {
-    if (expectedUpdatedAt !== updatedAt) return false;
-    archive = playerStatus.match_archive;
-    liveMatch = playerStatus.live_match ?? liveMatch;
-    updatedAt = nextUpdatedAt;
-    return true;
-  };
+  let reads = 0;
   const saved = await saveRefreshPageConditionally({
     payload: {
       id: 1,
-      live_fixture: null,
-      player_status: { match_archive: archive, live_match: null },
+      live_fixture: { id: 214253, status: "1st_half" },
+      player_status: {
+        live_match: { status: "confirmed_start", current_status: "started" },
+        match_archive: store.snapshot().player_status.match_archive
+      },
       updated_at: "2026-12-29T12:30:00.000Z"
     },
-    startedUpdatedAt: updatedAt,
     readLatest: async () => {
       reads += 1;
-      const snapshot = await readLatest();
+      const snapshot = await store.read();
       if (reads === 1) {
         const wrote = await writeArchiveConditionally({
           records: [{ ...incoming, archivedAt: "2026-12-29T12:10:00.000Z" }],
-          readLatest,
-          writeIfUnchanged: writeArchive
+          readLatest: () => store.read(),
+          writeIfUnchanged: (playerStatus, updatedAt, expectedUpdatedAt) =>
+            store.updateIfUnchanged({ player_status: playerStatus, updated_at: updatedAt }, expectedUpdatedAt)
         });
         assert.equal(wrote, true);
-        liveFixture = { id: 214253, status: "halftime" };
-        liveMatch = { status: "confirmed_start", current_status: "started" };
       }
       return snapshot;
     },
-    writeIfUnchanged: async (payload, expectedUpdatedAt) => {
-      if (expectedUpdatedAt !== updatedAt) return false;
-      archive = payload.player_status.match_archive;
-      liveFixture = payload.live_fixture;
-      liveMatch = payload.player_status.live_match;
-      updatedAt = payload.updated_at;
-      return true;
-    }
+    writeIfUnchanged: (payload, expectedUpdatedAt) => store.updateIfUnchanged(payload, expectedUpdatedAt)
   });
   assert.equal(reads, 2);
   assert.equal(saved.player_status.match_archive.some((match) => match.fixtureId === incoming.fixtureId), true);
   assert.equal(saved.player_status.match_archive.some((match) => match.fixtureId === stored.fixtureId), true);
-  assert.equal(saved.live_fixture.status, "halftime");
-  assert.equal(saved.player_status.live_match.current_status, "started");
+  assert.equal(store.snapshot().player_status.match_archive.some((match) => match.fixtureId === incoming.fixtureId), true);
+});
+
+test("a cleared live match stays cleared when refresh retries", async () => {
+  const store = createPlayerPageStore({
+    live_fixture: { id: 214253, status: "2nd_half" },
+    player_status: { live_match: { status: "confirmed_start" }, match_archive: [] },
+    updated_at: "2026-12-29T12:00:00.000Z"
+  });
+  let reads = 0;
+  const saved = await saveRefreshPageConditionally({
+    payload: {
+      id: 1,
+      live_fixture: { id: 214253, status: "2nd_half" },
+      player_status: { live_match: { status: "confirmed_start" }, match_archive: [] },
+      updated_at: "2026-12-29T12:30:00.000Z"
+    },
+    readLatest: async () => {
+      reads += 1;
+      const snapshot = await store.read();
+      if (reads === 1) {
+        await store.updateIfUnchanged({
+          live_fixture: null,
+          player_status: { ...snapshot.player_status, live_match: null },
+          updated_at: "2026-12-29T12:05:00.000Z"
+        }, snapshot.updated_at);
+      }
+      return snapshot;
+    },
+    writeIfUnchanged: (payload, expectedUpdatedAt) => store.updateIfUnchanged(payload, expectedUpdatedAt)
+  });
+  assert.equal(reads, 2);
+  assert.equal(saved.live_fixture, null);
+  assert.equal(saved.player_status.live_match, null);
+  assert.equal(store.snapshot().live_fixture, null);
+  assert.equal(store.snapshot().player_status.live_match, null);
 });
 test("a failed fixture source listing is surfaced instead of ignored", () => {
   const source = readFileSync(new URL("../lib/match-archive.ts", import.meta.url), "utf8");
