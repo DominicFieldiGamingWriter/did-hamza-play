@@ -183,7 +183,7 @@ export const revalidate = 0;
 import { getSupabaseAdmin } from "../lib/supabase";
 import { getEventOddsRows } from "../lib/bsd";
 import { parseConsensusFootballOdds } from "../lib/football-odds";
-import { isSameFixtureInstance, isSelectionForFixtureInstance, normaliseFixtureStatus } from "../lib/fixture-lifecycle";
+import { isSameFixtureInstance, isSelectionForFixtureInstance, LIVE_FIXTURE_MAX_AGE_MS, normaliseFixtureStatus } from "../lib/fixture-lifecycle";
 
 function dateValue(value: any): string | null {
   if (!value) return null;
@@ -444,8 +444,9 @@ function livePeriodLabel(fixture: any): string {
   if (status === "halftime" || status === "ht") return "HALF TIME";
   if (status === "1sthalf" || status === "firsthalf") return "1ST HALF";
   if (status === "2ndhalf" || status === "secondhalf") return "2ND HALF";
-  if (status === "finished" || status === "fulltime" || status === "ft") return "FULL TIME";
-  if (status === "extratime") return "EXTRA TIME";
+  if (status === "finished" || status === "fulltime" || status === "ft" || status === "afterextratime" || status === "aet" || status === "afterpenalties" || status === "ap") return "FULL TIME";
+  if (status === "extratime" || status === "overtime") return "EXTRA TIME";
+  if (status === "extratimebreak") return "EXTRA TIME BREAK";
   if (status === "penaltyshootout") return "PENALTY SHOOTOUT";
   const raw = String(fixture?.status ?? fixture?.time?.status ?? "LIVE")
     .trim()
@@ -479,6 +480,7 @@ function isFreshLiveFixture(
     "halftime",
     "2ndhalf",
     "extratime",
+    "extratimebreak",
     "penaltyshootout",
     "overtime"
   ]);
@@ -491,8 +493,11 @@ function isFreshLiveFixture(
     return false;
   }
 
-  const maxAgeMs =
-    6 * 60 * 60 * 1000;
+  if (status === "extratime" || status === "extratimebreak" || status === "penaltyshootout" || status === "overtime") {
+    return timestamp <= now + (2 * 60 * 60 * 1000);
+  }
+
+  const maxAgeMs = LIVE_FIXTURE_MAX_AGE_MS;
 
   const maxFutureMs =
     2 * 60 * 60 * 1000;
@@ -1051,7 +1056,10 @@ export default async function Home() {
         fixture?.kickoff_at ?? fixture?.kickoff ?? fixture?.event_date ?? fixture?.date ?? fixture?.start_time;
       const timestamp = typeof kickoff === "string" ? Date.parse(kickoff) : NaN;
       return Number.isSafeInteger(id) && id > 0 && Number.isFinite(timestamp) &&
-        timestamp <= nowForShared + 2 * 60 * 60 * 1000 && timestamp >= nowForShared - 6 * 60 * 60 * 1000;
+        timestamp <= nowForShared + 2 * 60 * 60 * 1000 && (
+          timestamp >= nowForShared - LIVE_FIXTURE_MAX_AGE_MS ||
+          ["extratime", "extratimebreak", "penaltyshootout", "overtime"].includes(normaliseFixtureStatus(fixture))
+        );
     });
   const sharedCandidate = localLiveFixture ?? localMonitorFixture ?? nextStartedFixture;
   const sharedCandidateId = Number(sharedCandidate?.id ?? sharedCandidate?.event_id);

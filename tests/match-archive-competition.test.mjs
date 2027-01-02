@@ -128,6 +128,12 @@ test("repairing a stored match replaces the empty competition record", () => {
   assert.equal(merged[0].minutes, 81);
 });
 
+test("a failed fixture source listing is surfaced instead of ignored", () => {
+  const source = readFileSync(new URL("../lib/match-archive.ts", import.meta.url), "utf8");
+  assert.match(source, /Club fixture source listing failed/);
+  assert.match(source, /National fixture source listing failed/);
+  assert.doesNotMatch(source, /National match archive listing failed/);
+});
 test("club friendlies stay excluded after the competition name is filled in", () => {
   const friendly = {
     id: 219548,

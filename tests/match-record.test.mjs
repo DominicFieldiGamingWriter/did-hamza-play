@@ -10,6 +10,8 @@ import {
   matchPageHeading,
   matchScoreline,
   matchSlug,
+  preferNewerMatchRecord,
+  uniqueMatches,
   neighboringMatches,
   relatedMatches,
   trackedPlayerNameMatches
@@ -176,6 +178,35 @@ test("counts Hamza goals and assists from ids or missing-id name matches", () =>
   assert.equal(stats.assists, 2);
 });
 
+test("archive merge keeps the newer record for the same fixture ID", () => {
+  const older = buildMatchRecord({ fixture: lastFixture, playerId: 6135 });
+  const newer = buildMatchRecord({ fixture: lastFixture, playerId: 6135 });
+  assert.ok(older && newer);
+  const merged = uniqueMatches([
+    { ...older, archivedAt: "2026-12-26T18:00:00.000Z", minutes: 70 },
+    { ...newer, archivedAt: "2026-12-26T19:00:00.000Z", minutes: 90 }
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].minutes, 90);
+  assert.equal(preferNewerMatchRecord(
+    { ...older, archivedAt: "2026-12-26T19:00:00.000Z" },
+    { ...newer, archivedAt: "2026-12-26T18:00:00.000Z", minutes: 12 }
+  ).archivedAt, "2026-12-26T19:00:00.000Z");
+});
+test("extra time and penalties are not archived", () => {
+  assert.equal(buildMatchRecord({
+    fixture: { ...lastFixture, status: "extra_time", period: "FT" },
+    playerId: 6135
+  }), null);
+  assert.equal(buildMatchRecord({
+    fixture: { ...lastFixture, status: "penalty_shootout" },
+    playerId: 6135
+  }), null);
+  assert.ok(buildMatchRecord({
+    fixture: { ...lastFixture, status: "after_extra_time", period: "AET" },
+    playerId: 6135
+  }));
+});
 test("season stats count appearances and minutes from stored matches", () => {
   const record = buildMatchRecord({
     fixture: lastFixture,

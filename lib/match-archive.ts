@@ -26,6 +26,7 @@ import {
   parseStoredMatchRecord,
   isClubFriendlyMatch,
   mergeLatestFixtureRecord,
+  preferNewerMatchRecord,
   preferStoredMatchCompetition,
   replaceMatchRecord,
   uniqueMatches,
@@ -140,12 +141,13 @@ async function writePlayerStatusArchive(records: MatchRecord[]): Promise<boolean
   const page = await readPlayerPage();
   if (!page) return false;
   const playerStatus = page.player_status && typeof page.player_status === "object" ? page.player_status : {};
+  const latest = archiveFromPlayerStatus(playerStatus);
   const { error } = await getSupabaseAdmin()
     .from("player_page")
     .update({
       player_status: {
         ...playerStatus,
-        match_archive: uniqueMatches(records)
+        match_archive: uniqueMatches([...latest, ...records])
       }
     })
     .eq("id", 1);
@@ -158,7 +160,14 @@ async function writePlayerStatusArchive(records: MatchRecord[]): Promise<boolean
 
 async function upsertMatchRecord(record: MatchRecord, existing: MatchRecord[]): Promise<boolean> {
   if (!hasSupabaseConfig()) return false;
-  const merged = replaceMatchRecord(existing, record);
+  const latestExisting = await readStoredMatches();
+  const pool = uniqueMatches([...existing, ...latestExisting]);
+  const stored = pool.find((match) => match.fixtureId === record.fixtureId);
+  const chosen = stored ? preferNewerMatchRecord(stored, record) : record;
+  if (stored && chosen === stored) return true;
+  const stamped = { ...chosen, archivedAt: new Date().toISOString() };
+  const merged = replaceMatchRecord(pool, stamped);
+  record = stamped;
 
   if (await tableAvailable()) {
     const { error } = await getSupabaseAdmin()
@@ -368,7 +377,13 @@ async function listSeasonCandidates(options: {
   let national: any[] = [];
 
   if (options.teamId > 0) {
-    club = await getFinishedTeamFixtures(options.teamId);
+    try {
+      club = await getFinishedTeamFixtures(options.teamId);
+    } catch (error) {
+      if (error instanceof BsdApiCircuitOpenError) throw error;
+      const message = error instanceof Error ? error.message : "Club fixture listing failed.";
+      throw new Error(`Club fixture source listing failed: ${message}`);
+    }
   }
 
   const nationalName = String(options.nationalTeam?.name ?? "Bangladesh").trim();
@@ -382,7 +397,8 @@ async function listSeasonCandidates(options: {
     national = mergeNationalFixtures(byId, byName);
   } catch (error) {
     if (error instanceof BsdApiCircuitOpenError) throw error;
-    console.error("National match archive listing failed:", error);
+    const message = error instanceof Error ? error.message : "National fixture listing failed.";
+    throw new Error(`National fixture source listing failed: ${message}`);
   }
   national = mergeNationalFixtures(
     national,
@@ -408,6 +424,16 @@ async function listSeasonCandidates(options: {
 
   candidates.sort((a, b) => Date.parse(kickoffOf(b.fixture) ?? "") - Date.parse(kickoffOf(a.fixture) ?? ""));
   return { club, national, candidates };
+}
+
+export async function mergeRefreshArchive(snapshotArchive: unknown): Promise<MatchRecord[]> {
+  const snapshot = Array.isArray(snapshotArchive)
+    ? snapshotArchive
+      .map((row) => parseStoredMatchRecord(row))
+      .filter((record): record is MatchRecord => Boolean(record))
+    : [];
+  const latest = await readStoredMatchesIncludingFriendlies();
+  return uniqueMatches([...snapshot, ...latest]);
 }
 
 export async function getMatchArchiveStatus() {

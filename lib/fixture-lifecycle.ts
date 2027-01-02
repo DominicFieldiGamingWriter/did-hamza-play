@@ -1,5 +1,7 @@
 export type FixtureLifecycleState = "scheduled" | "team_sheet_confirmed" | "live" | "awaiting_final" | "finished" | "cancelled" | "unknown";
 
+export const LIVE_FIXTURE_MAX_AGE_MS = 4 * 60 * 60 * 1000;
+
 const STATUS_ALIASES: Record<string, string> = {
   ht: "halftime",
   halftime: "halftime",
@@ -9,9 +11,28 @@ const STATUS_ALIASES: Record<string, string> = {
   "1sthalf": "1sthalf",
   secondhalf: "2ndhalf",
   "2ndhalf": "2ndhalf",
+  et: "extratime",
+  extratime: "extratime",
+  extra_time: "extratime",
+  overtime: "extratime",
+  break: "extratimebreak",
+  bt: "extratimebreak",
+  etbreak: "extratimebreak",
+  breakinet: "extratimebreak",
+  etht: "extratimebreak",
+  extratimehalftime: "extratimebreak",
+  extratimebreak: "extratimebreak",
+  pen: "penaltyshootout",
+  pens: "penaltyshootout",
+  penalties: "penaltyshootout",
+  penaltyshootout: "penaltyshootout",
   ft: "finished",
   fulltime: "finished",
-  finished: "finished"
+  finished: "finished",
+  aet: "afterextratime",
+  afterextratime: "afterextratime",
+  ap: "afterpenalties",
+  afterpenalties: "afterpenalties"
 };
 
 const PERIOD_STATUSES: Record<string, string> = {
@@ -28,9 +49,17 @@ const PERIOD_STATUSES: Record<string, string> = {
   fulltime: "finished",
   et: "extratime",
   extratime: "extratime",
+  bt: "extratimebreak",
+  etbreak: "extratimebreak",
+  breakinet: "extratimebreak",
+  etht: "extratimebreak",
   pen: "penaltyshootout",
   pens: "penaltyshootout",
-  penalties: "penaltyshootout"
+  penalties: "penaltyshootout",
+  aet: "afterextratime",
+  afterextratime: "afterextratime",
+  ap: "afterpenalties",
+  afterpenalties: "afterpenalties"
 };
 
 const STATUS_RANK: Record<string, number> = {
@@ -44,17 +73,25 @@ const STATUS_RANK: Record<string, number> = {
   secondhalf: 4,
   extratime: 5,
   overtime: 5,
+  extratimebreak: 5,
   penaltyshootout: 6,
   finished: 7,
-  complete: 7,
-  completed: 7,
   fulltime: 7,
   ft: 7,
-  afterextratime: 7,
-  aet: 7,
-  afterpenalties: 7,
-  ap: 7
+  afterextratime: 8,
+  aet: 8,
+  afterpenalties: 8,
+  ap: 8
 };
+
+const IN_PLAY_STATUSES = new Set([
+  "live", "inprogress", "inplay", "1sthalf", "firsthalf", "halftime", "2ndhalf", "secondhalf"
+]);
+const EXTRA_TIME_STATUSES = new Set(["extratime", "overtime", "extratimebreak", "penaltyshootout"]);
+const PROTECTED_STATUSES = new Set([
+  "cancelled", "canceled", "postponed", "abandoned", "suspended", "interrupted"
+]);
+const TERMINAL_STATUSES = new Set(["finished", "afterextratime", "afterpenalties"]);
 
 function compactToken(value: unknown): string {
   return String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -73,7 +110,14 @@ export function normaliseFixtureStatus(fixture: any): string {
   const status = rawFixtureStatus(fixture);
   const period = periodFixtureStatus(fixture);
   if (!period) return status;
-  if (!status) return period;
+  if (PROTECTED_STATUSES.has(status)) return status;
+  if (!status) return period === "finished" ? status : period;
+  if (period === "finished") {
+    return IN_PLAY_STATUSES.has(status) ? "finished" : status;
+  }
+  if (TERMINAL_STATUSES.has(status) && !TERMINAL_STATUSES.has(period)) return status;
+  if (EXTRA_TIME_STATUSES.has(status) && period === "finished") return status;
+  if (status === "extratime" && period === "extratimebreak") return period;
   return (STATUS_RANK[period] ?? 0) > (STATUS_RANK[status] ?? 0) ? period : status;
 }
 
@@ -97,17 +141,25 @@ function fixtureHasValidScore(fixture: any): boolean {
   const home = Number(homeValue), away = Number(awayValue);
   return Number.isFinite(home) && home >= 0 && Number.isFinite(away) && away >= 0;
 }
-const FINAL_STATUSES = new Set(["finished","complete","completed","fulltime","ft","afterextratime","aet","afterpenalties","ap"]);
-const LIVE_STATUSES = new Set(["live","inprogress","inplay","1sthalf","halftime","2ndhalf","extratime","penaltyshootout","overtime"]);
+const FINAL_STATUSES = new Set(["finished","fulltime","ft","afterextratime","aet","afterpenalties","ap"]);
+const LIVE_STATUSES = new Set(["live","inprogress","inplay","1sthalf","halftime","2ndhalf","extratime","extratimebreak","penaltyshootout","overtime"]);
 const CANCELLED_STATUSES = new Set(["cancelled","canceled","postponed","abandoned"]);
+const OPEN_ENDED_LIVE_STATUSES = new Set(["extratime","extratimebreak","penaltyshootout","overtime"]);
 const CONFIRMED_SELECTION_STATUSES = new Set(["confirmed_start","confirmed_bench","confirmed_not_in_squad"]);
 
 export function isFinalFixture(fixture: any, expectedId?: number): boolean {
   return (!expectedId || fixtureId(fixture) === expectedId) &&
     FINAL_STATUSES.has(normaliseFixtureStatus(fixture)) && fixtureHasValidScore(fixture);
 }
-export function isLiveFixture(fixture: any): boolean {
-  return LIVE_STATUSES.has(normaliseFixtureStatus(fixture));
+export function isLiveFixture(fixture: any, now = Date.now()): boolean {
+  const status = normaliseFixtureStatus(fixture);
+  if (!LIVE_STATUSES.has(status)) return false;
+  if (OPEN_ENDED_LIVE_STATUSES.has(status)) return true;
+  const kickoff = getFixtureKickoff(fixture);
+  if (!kickoff) return true;
+  const kickoffMs = Date.parse(kickoff);
+  if (!Number.isFinite(kickoffMs)) return true;
+  return now - kickoffMs <= LIVE_FIXTURE_MAX_AGE_MS;
 }
 export function isCancelledFixture(fixture: any): boolean {
   return CANCELLED_STATUSES.has(normaliseFixtureStatus(fixture));
@@ -116,7 +168,7 @@ export function getFixtureLifecycleState(fixture: any, selectionStatus: any = nu
   const status = normaliseFixtureStatus(fixture);
   if (isCancelledFixture(fixture)) return "cancelled";
   if (isFinalFixture(fixture)) return "finished";
-  if (isLiveFixture(fixture)) return "live";
+  if (isLiveFixture(fixture, now)) return "live";
   const id = fixtureId(fixture);
   const selectionId = Number(selectionStatus?.lineup_fixture_id);
   const selection = String(selectionStatus?.status ?? selectionStatus?.type ?? "").trim().toLowerCase();
@@ -268,7 +320,7 @@ export function isAwaitingFinalStatus(currentFixture: any, kickoff: string, now:
   const kickoffMs = Date.parse(kickoff);
   const nowMs = typeof now === "string" ? Date.parse(now) : now;
   if (!Number.isFinite(kickoffMs) || !Number.isFinite(nowMs) || nowMs - kickoffMs < (["extratime", "penaltyshootout", "overtime"].includes(normaliseFixtureStatus(currentFixture)) ? EXTRA_TIME_AWAITING_FINAL_AFTER_MS : AWAITING_FINAL_AFTER_MS) ||
-      !isLiveFixture(currentFixture) || !previousFixture) return false;
+      !isLiveFixture(currentFixture, nowMs) || !previousFixture) return false;
   const id = fixtureId(currentFixture);
   if (id && !isSameFixtureInstance(previousFixture, id, kickoff)) return false;
   return !hasFixtureProgress(previousFixture, currentFixture);
