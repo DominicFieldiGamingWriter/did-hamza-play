@@ -28,7 +28,7 @@ import {
   latestVerifiedBangladeshFinishedFixture,
   mergeNationalFixtures
 } from "./bangladesh-national-fixtures";
-import { HAMZA_PROPLINE_TARGET, refreshStoredPlayerOdds } from "./propline-odds";
+import { HAMZA_PROPLINE_TARGET, refreshStoredPlayerOdds, selectOddsClubFixture } from "./propline-odds";
 
 function responseArray(
   data: any
@@ -3454,9 +3454,7 @@ export async function refreshPlayerPage(
     ? { fixture_id: lifecycleFixtureId, kickoff_at: lifecycleFixtureKickoff, state: lifecycleState,
         provider_status: normaliseFixtureStatus(lifecycleFixture), updated_at: monitorNow }
     : previousLifecycle;
-  const nextClubFixture =
-    mergedUpcoming.find((fixture) => fixture?.tracked_team_type === "club") ??
-    null;
+  const nextClubFixture = selectOddsClubFixture(mergedUpcoming);
   const playerOddsResult = await refreshStoredPlayerOdds({
     target: HAMZA_PROPLINE_TARGET,
     previous: existingPlayerStatus.player_odds ?? null,

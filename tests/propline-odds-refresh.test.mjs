@@ -294,6 +294,78 @@ test("the football scheduler refreshes Hamza odds without a full page refresh", 
   assert.match(source, /await refreshHamzaOddsOnly\(\)/);
 });
 
+test("sorted key comparison treats reordered odds records as unchanged", async () => {
+  const { sameStoredJson } = await import("../lib/propline-odds.ts");
+  assert.equal(sameStoredJson(
+    { event_id: "evt-1", markets: { anytime_goalscorer: { price: 8, bookmaker_count: 1 } } },
+    { markets: { anytime_goalscorer: { bookmaker_count: 1, price: 8 } }, event_id: "evt-1" }
+  ), true);
+  const source = readFileSync(new URL("../lib/football-jobs.ts", import.meta.url), "utf8");
+  const oddsStep = source.slice(source.indexOf("async function refreshHamzaOddsOnly"), source.indexOf("async function markFixtureCancelled"));
+  assert.match(oddsStep, /sameStoredJson/);
+  assert.match(oddsStep, /if \(saved && !oddsUnchanged\) await refreshView\(\)/);
+});
+
+test("started, live and finished fixtures are not used for odds", async () => {
+  const { selectOddsClubFixture } = await import("../lib/propline-odds.ts");
+  const now = Date.parse("2027-01-02T16:00:00.000Z");
+  assert.equal(selectOddsClubFixture([
+    { id: 1, tracked_team_type: "club", status: "live", date: "2027-01-02T15:00:00.000Z", home_team_name: "Sheffield United", away_team_name: "Burnley" },
+    { id: 2, tracked_team_type: "club", status: "finished", date: "2027-01-02T12:00:00.000Z", home_team_name: "Sheffield United", away_team_name: "Leeds United" },
+    { id: 3, tracked_team_type: "club", status: "notstarted", date: "2027-01-02T15:30:00.000Z", home_team_name: "Sheffield United", away_team_name: "West Brom" },
+    { id: 4, tracked_team_type: "club", status: "notstarted", date: "2027-01-10T15:00:00.000Z", home_team_name: "Sheffield United", away_team_name: "Norwich" }
+  ], now)?.id, 4);
+});
+
+test("a fixture change still waits for an active backoff", async () => {
+  await withFetch(() => {
+    throw new Error("PropLine should not be called during backoff");
+  }, async (calls) => {
+    const result = await refreshStoredPlayerOdds({
+      target: HAMZA_PROPLINE_TARGET,
+      previous: storedOdds,
+      previousRefresh: {
+        fixture: { id: "214300", kickoff: fixture.date, home: "Sheffield United", away: "Burnley" },
+        last_attempt_at: "2027-01-02T11:50:00.000Z",
+        backoff_until: "2027-01-02T12:30:00.000Z"
+      },
+      preferredFixture: { ...fixture, id: 214400, away_team_name: "Leeds United", date: "2027-01-10T15:00:00.000Z" },
+      fixtureListOk: true,
+      now: Date.parse("2027-01-02T12:00:00.000Z")
+    });
+    assert.equal(calls.length, 0);
+    assert.equal(result.refresh.backoff_until, "2027-01-02T12:30:00.000Z");
+  });
+});
+
+test("no future club fixture does not call PropLine again within 12 hours", async () => {
+  await withFetch(() => {
+    throw new Error("PropLine should not be called without a future club fixture");
+  }, async (calls) => {
+    const first = await refreshStoredPlayerOdds({
+      target: HAMZA_PROPLINE_TARGET,
+      previous: storedOdds,
+      previousRefresh: { last_attempt_at: "2027-01-02T00:00:00.000Z" },
+      preferredFixture: { ...fixture, status: "finished", date: "2027-01-02T12:00:00.000Z" },
+      storedFixtures: [],
+      fixtureListOk: true,
+      now: Date.parse("2027-01-02T16:00:00.000Z")
+    });
+    const second = await refreshStoredPlayerOdds({
+      target: HAMZA_PROPLINE_TARGET,
+      previous: first.odds,
+      previousRefresh: first.refresh,
+      preferredFixture: null,
+      storedFixtures: [],
+      fixtureListOk: false,
+      now: Date.parse("2027-01-02T16:05:00.000Z")
+    });
+    assert.equal(calls.length, 0);
+    assert.equal(first.refresh.last_outcome, "no_supported_fixture");
+    assert.equal(second.refresh.last_attempt_at, first.refresh.last_attempt_at);
+  });
+});
+
 test("player odds refresh survives the three-way merge", async () => {
   const refreshRecord = {
     fixture: { id: "214300", kickoff: fixture.date, home: "Sheffield United", away: "Burnley" },

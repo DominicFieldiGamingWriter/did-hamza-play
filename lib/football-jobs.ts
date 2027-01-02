@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "./supabase";
 import { getEvent, getFixtureIncidents, getFixturePlayerStats, getLineups, getUpcomingFixturesForTeam } from "./bsd";
 import { getVerifiedBangladeshUpcomingFixtures, mergeNationalFixtures } from "./bangladesh-national-fixtures";
 import { buildLivePlayerStatus, normaliseIncidents, refreshPlayerPage } from "./refresh";
-import { HAMZA_PROPLINE_TARGET, refreshStoredPlayerOdds } from "./propline-odds";
+import { HAMZA_PROPLINE_TARGET, refreshStoredPlayerOdds, sameStoredJson, selectOddsClubFixture } from "./propline-odds";
 import { resolveTeamSheetStatus } from "./status";
 import { hasVerifiedConfirmedTeamSheet, getConfirmedTeamSheetDiagnostics } from "./confirmed-starting-xi";
 import { trackBsdRefreshRun, withBsdUsageContext } from "./bsd-usage";
@@ -61,22 +61,22 @@ async function refreshHamzaOddsOnly() {
   const snapshot = await readPage();
   const status = obj(snapshot.player_status);
   const fixtures = Array.isArray(snapshot.next_fixtures) ? snapshot.next_fixtures : [];
-  const nextClubFixture = fixtures.find((fixture: any) => fixture?.tracked_team_type === "club") ?? null;
+  const nextClubFixture = selectOddsClubFixture(fixtures);
   const result = await refreshStoredPlayerOdds({
     target: HAMZA_PROPLINE_TARGET,
     previous: status.player_odds ?? null,
     previousRefresh: status.player_odds_refresh ?? null,
     preferredFixture: nextClubFixture,
     storedFixtures: fixtures,
-    fixtureListOk: true
+    fixtureListOk: Array.isArray(snapshot.next_fixtures)
   });
-  const oddsUnchanged = JSON.stringify(result.odds ?? null) === JSON.stringify(status.player_odds ?? null);
-  const refreshUnchanged = JSON.stringify(result.refresh ?? null) === JSON.stringify(status.player_odds_refresh ?? null);
+  const oddsUnchanged = sameStoredJson(result.odds, status.player_odds);
+  const refreshUnchanged = sameStoredJson(result.refresh, status.player_odds_refresh);
   if (oddsUnchanged && refreshUnchanged) return { action: "odds_unchanged" };
   const saved = await savePage(snapshot, {
     player_status: { ...status, player_odds: result.odds, player_odds_refresh: result.refresh }
   });
-  if (saved) await refreshView();
+  if (saved && !oddsUnchanged) await refreshView();
   return { action: saved ? "odds_refreshed" : "odds_write_conflict", outcome: result.refresh.last_outcome };
 }
 async function markFixtureCancelled(snapshot: any, eventId: number, kickoff: string, event: any) {

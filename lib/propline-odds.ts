@@ -619,16 +619,48 @@ function mergePartialMarkets(
   return { ...next, markets };
 }
 
+function fixtureStatus(fixture: any): string {
+  return String(fixture?.status ?? fixture?.time?.status ?? fixture?.provider_status ?? "").trim().toLowerCase();
+}
+
+export function isFutureOddsFixture(fixture: any, now = Date.now()): boolean {
+  if (!fixture || typeof fixture !== "object") return false;
+  const status = fixtureStatus(fixture);
+  if (["live", "inplay", "in_play", "1st_half", "2nd_half", "halftime", "ht", "finished", "ft", "aet", "ap", "extra_time", "penalties"].includes(status)) {
+    return false;
+  }
+  const kickoffMs = eventTimestamp(preferredFixtureFromUnknown(fixture)?.kickoff ?? null);
+  return kickoffMs > now;
+}
+
+export function selectOddsClubFixture(fixtures: unknown, now = Date.now()): any | null {
+  if (!Array.isArray(fixtures)) return null;
+  return fixtures.find((fixture) => fixture?.tracked_team_type === "club" && isFutureOddsFixture(fixture, now)) ?? null;
+}
+
 function nextClubFixtureFromStored(fixtures: unknown, teamType = "club"): any | null {
   if (!Array.isArray(fixtures)) return null;
   const now = Date.now();
   return fixtures.find((fixture) => {
     if (!fixture || typeof fixture !== "object") return false;
     if (fixture.tracked_team_type && fixture.tracked_team_type !== teamType) return false;
-    const kickoff = preferredFixtureFromUnknown(fixture)?.kickoff;
-    const kickoffMs = eventTimestamp(kickoff);
-    return kickoffMs > now;
+    return isFutureOddsFixture(fixture, now);
   }) ?? null;
+}
+
+function canonicalStored(value: unknown): unknown {
+  if (value === undefined) return null;
+  if (Array.isArray(value)) return value.map(canonicalStored);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>).sort().map((key) => [key, canonicalStored((value as Record<string, unknown>)[key])])
+    );
+  }
+  return value;
+}
+
+export function sameStoredJson(left: unknown, right: unknown): boolean {
+  return JSON.stringify(canonicalStored(left ?? null)) === JSON.stringify(canonicalStored(right ?? null));
 }
 
 async function propLineGet(path: string, apiKey: string): Promise<PropLineResponse> {
@@ -730,9 +762,8 @@ export async function refreshStoredPlayerOdds(options: {
   const previousRefresh = parsePlayerOddsRefresh(options.previousRefresh);
   const fixtureListOk = options.fixtureListOk !== false;
   let preferred = options.preferredFixture ?? null;
-  if (!fixtureListOk) {
-    preferred = nextClubFixtureFromStored(options.storedFixtures) ?? preferred;
-  }
+  if (preferred && !isFutureOddsFixture(preferred, now)) preferred = null;
+  if (!preferred) preferred = nextClubFixtureFromStored(options.storedFixtures);
   const fixture = preferredFixtureFromUnknown(preferred);
   const fixtureInfo = fixtureRecord(preferred);
   const previousOdds = parseStoredPlayerOdds(options.previous);
@@ -744,12 +775,22 @@ export async function refreshStoredPlayerOdds(options: {
     ...extra
   });
 
-  if (fixtureListOk && !fixture) {
-    return { odds: null, refresh: baseRecord("no_supported_fixture", { last_attempt_at: previousRefresh.last_attempt_at }) };
+  if (!fixture) {
+    const lastAttempt = eventTimestamp(previousRefresh.last_attempt_at);
+    if (lastAttempt > 0 && now - lastAttempt < DISCOVERY_FALLBACK_MS) {
+      return { odds: null, refresh: previousRefresh };
+    }
+    return {
+      odds: null,
+      refresh: baseRecord(fixtureListOk ? "no_supported_fixture" : "fixture_list_unavailable", {
+        last_attempt_at: new Date(now).toISOString(),
+        fixture: null
+      })
+    };
   }
 
   const kickoff = fixture?.kickoff ?? null;
-  const interval = !fixtureListOk && !fixture ? DISCOVERY_FALLBACK_MS : oddsRefreshIntervalMs(kickoff, now);
+  const interval = oddsRefreshIntervalMs(kickoff, now);
   const backoffUntil = eventTimestamp(previousRefresh.backoff_until);
   const lastAttempt = eventTimestamp(previousRefresh.last_attempt_at);
   const quotaExpired = now >= quotaBlockExpiresAt(previousRefresh, now);
@@ -757,7 +798,7 @@ export async function refreshStoredPlayerOdds(options: {
   const hoursToKickoff = kickoff ? (eventTimestamp(kickoff) - now) / HOUR_MS : null;
   const fixtureUnchanged = sameOddsFixture(previousRefresh.fixture, fixtureInfo);
 
-  if (backoffUntil > now && fixtureUnchanged) {
+  if (backoffUntil > now) {
     return { odds: keptOdds, refresh: previousRefresh };
   }
   if (remaining !== null && remaining <= 0) {

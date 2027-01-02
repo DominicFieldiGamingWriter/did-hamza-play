@@ -13,7 +13,7 @@ import { isCancelledFixture, isFinalFixture, isLiveFixture } from "./fixture-lif
 import { applyTroyFixtureOverride } from "./troy-fixture-overrides";
 import { maybePublishTroyFacebookMatchResult } from "./troy-facebook";
 import { withBsdUsageContext, trackBsdRefreshRun } from "./bsd-usage";
-import { TROY_PROPLINE_TARGET, refreshStoredPlayerOdds } from "./propline-odds";
+import { TROY_PROPLINE_TARGET, refreshStoredPlayerOdds, sameStoredJson, selectOddsClubFixture } from "./propline-odds";
 
 const TROY_PLAYER_ID = 5487;
 const TROY_PLAYER_NAME = "Troy Parrott";
@@ -351,16 +351,21 @@ export async function runTroyRefresh() {
         ? oldPlayerStatus.next_match
         : baseAvailability;
 
-      const nextClubFixture = nextFixtures.find((fixture) => fixture?.tracked_team_type === "club") ?? null;
+      const nextClubFixture = selectOddsClubFixture(nextFixtures);
       const playerOddsResult = await refreshStoredPlayerOdds({
         target: TROY_PROPLINE_TARGET,
         previous: oldPlayerStatus.player_odds ?? null,
         previousRefresh: oldPlayerStatus.player_odds_refresh ?? null,
         preferredFixture: nextClubFixture,
         storedFixtures: previous?.next_fixtures ?? null,
-        fixtureListOk: true
+        fixtureListOk: Array.isArray(clubResult?.next)
       });
-      const playerOdds = playerOddsResult.odds;
+      const playerOdds = sameStoredJson(playerOddsResult.odds, oldPlayerStatus.player_odds)
+        ? oldPlayerStatus.player_odds ?? null
+        : playerOddsResult.odds;
+      const playerOddsRefresh = sameStoredJson(playerOddsResult.refresh, oldPlayerStatus.player_odds_refresh)
+        ? oldPlayerStatus.player_odds_refresh ?? playerOddsResult.refresh
+        : playerOddsResult.refresh;
 
       const playerStatus = {
         ...oldPlayerStatus,
@@ -368,7 +373,7 @@ export async function runTroyRefresh() {
         next_match: nextStatus,
         live_match: liveStatus?.status ?? null,
         player_odds: playerOdds,
-        player_odds_refresh: playerOddsResult.refresh,
+        player_odds_refresh: playerOddsRefresh,
         refreshed_at: new Date().toISOString()
       };
 
