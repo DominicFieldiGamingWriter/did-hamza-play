@@ -3559,6 +3559,10 @@ export async function refreshPlayerPage(
 
   const savedPayload = await saveRefreshPageConditionally({
     payload,
+    original: {
+      live_fixture: existingPageState?.live_fixture ?? null,
+      player_status: existingPlayerStatus
+    },
     readLatest: async () => {
       const { data, error } = await supabase
         .from("player_page")

@@ -214,6 +214,10 @@ test("a cleared live match stays cleared when refresh retries", async () => {
       player_status: { live_match: { status: "confirmed_start" }, match_archive: [] },
       updated_at: "2026-12-29T12:30:00.000Z"
     },
+    original: {
+      live_fixture: { id: 214253, status: "2nd_half" },
+      player_status: { live_match: { status: "confirmed_start" }, match_archive: [] }
+    },
     readLatest: async () => {
       reads += 1;
       const snapshot = await store.read();

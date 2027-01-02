@@ -13,23 +13,43 @@ type PageSnapshot = {
   updated_at?: string | null;
 };
 
+function fieldValue(value: unknown): unknown {
+  return value ?? null;
+}
+
+function sameField(left: unknown, right: unknown): boolean {
+  return JSON.stringify(fieldValue(left)) === JSON.stringify(fieldValue(right));
+}
+
+export function mergeOwnedField(original: unknown, intended: unknown, latest: unknown): unknown {
+  return sameField(intended, original) ? fieldValue(latest) : fieldValue(intended);
+}
+
 export async function saveRefreshPageConditionally(options: {
   payload: any;
+  original?: PageSnapshot | null;
   readLatest: () => Promise<PageSnapshot | null>;
   writeIfUnchanged: (payload: any, expectedUpdatedAt: string | null) => Promise<boolean>;
 }): Promise<any> {
+  const original = options.original ?? {};
+  const originalStatus = original.player_status && typeof original.player_status === "object" ? original.player_status : {};
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const latest = await options.readLatest();
     if (!latest) throw new Error("Player page row is missing.");
     const latestStatus = latest.player_status && typeof latest.player_status === "object" ? latest.player_status : {};
+    const intendedStatus = options.payload?.player_status && typeof options.payload.player_status === "object"
+      ? options.payload.player_status
+      : {};
     const mergedPayload = {
       ...options.payload,
-      live_fixture: latest.live_fixture ?? null,
+      live_fixture: mergeOwnedField(original.live_fixture, options.payload?.live_fixture, latest.live_fixture),
       player_status: {
-        ...options.payload.player_status,
-        live_match: latestStatus.live_match ?? null,
+        ...intendedStatus,
+        live_match: mergeOwnedField(originalStatus.live_match, intendedStatus.live_match, latestStatus.live_match),
+        fixture_lifecycle: mergeOwnedField(originalStatus.fixture_lifecycle, intendedStatus.fixture_lifecycle, latestStatus.fixture_lifecycle),
+        post_match_refresh: mergeOwnedField(originalStatus.post_match_refresh, intendedStatus.post_match_refresh, latestStatus.post_match_refresh),
         match_archive: mergeRefreshArchiveRecords(
-          options.payload?.player_status?.match_archive,
+          intendedStatus.match_archive,
           latestStatus.match_archive
         )
       },
