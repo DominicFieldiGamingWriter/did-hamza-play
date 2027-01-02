@@ -3559,7 +3559,6 @@ export async function refreshPlayerPage(
 
   const savedPayload = await saveRefreshPageConditionally({
     payload,
-    startedUpdatedAt: existingPageState?.updated_at ?? null,
     readLatest: async () => {
       const { data, error } = await supabase
         .from("player_page")
@@ -3579,6 +3578,7 @@ export async function refreshPlayerPage(
   });
   payload.updated_at = savedPayload.updated_at;
   payload.player_status = savedPayload.player_status;
+  payload.live_fixture = savedPayload.live_fixture;
 
   try {
     await syncMatchArchiveFromRefresh({
