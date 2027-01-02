@@ -64,10 +64,80 @@ test("Bangladesh fixtures use AFC or SAFF as the organizer", () => {
   assert.equal(saff.location.address.addressCountry, "BD");
 });
 
+test("missing club and centralised tournament venues use the confirmed grounds", () => {
+  const cases = [
+    ["Mansfield Town", "Sheffield United", 212746, "Field Mill", "Mansfield", "GB"],
+    ["Swansea City", "Sheffield United", 213994, "Swansea.com Stadium", "Swansea", "GB"],
+    ["Blackburn Rovers", "Sheffield United", 587802, "Ewood Park", "Blackburn", "GB"],
+    ["Cardiff City", "Sheffield United", 214005, "Cardiff City Stadium", "Cardiff", "GB"],
+    ["Fleetwood Town", "Sheffield United", 601550, "Highbury Stadium", "Fleetwood", "GB"],
+    ["Stoke City", "Sheffield United", 214061, "bet365 Stadium", "Stoke-on-Trent", "GB"],
+    ["Portsmouth", "Sheffield United", 214092, "Fratton Park", "Portsmouth", "GB"],
+    ["Queens Park Rangers", "Sheffield United", 214184, "Loftus Road", "London", "GB"],
+    ["Millwall", "Sheffield United", 214204, "The Den", "London", "GB"]
+  ];
+  for (const [homeName, awayName, fixtureId, name, locality, country] of cases) {
+    const event = buildSportsEventJsonLd({
+      fixture: { id: fixtureId },
+      homeName,
+      awayName,
+      kickoffAt: "2026-08-09T14:00:00.000Z",
+      competition: "Championship",
+      completed: true
+    });
+    assert.equal(event.location.name, name);
+    assert.equal(event.location.address.addressLocality, locality);
+    assert.equal(event.location.address.addressCountry, country);
+  }
+
+  for (const fixtureId of [5035643, 5035647, 5035651]) {
+    const event = buildSportsEventJsonLd({
+      fixture: { id: fixtureId },
+      homeName: "Indonesia",
+      awayName: "Bangladesh",
+      kickoffAt: "2026-10-01T12:30:00.000Z",
+      competition: "FIFA ASEAN Cup Division 1",
+      completed: true,
+      national: true
+    });
+    assert.equal(event.location.name, "Gelora Bung Karno Stadium");
+    assert.equal(event.location.address.addressLocality, "Jakarta");
+    assert.equal(event.location.address.addressCountry, "ID");
+    assert.equal(event.organizer.name, "FIFA");
+    assert.equal(event.organizer.url, "https://www.fifa.com");
+  }
+
+  const bhutan = buildSportsEventJsonLd({
+    fixture: { id: 5109327 },
+    homeName: "Bhutan",
+    awayName: "Bangladesh",
+    kickoffAt: "2026-11-05T14:00:00.000Z",
+    competition: "SAFF Championship",
+    completed: true,
+    national: true
+  });
+  assert.equal(bhutan.location.name, "National Stadium");
+  assert.equal(bhutan.location.address.addressLocality, "Dhaka");
+  assert.equal(bhutan.location.address.addressCountry, "BD");
+});
+
+test("an unknown international venue is not defaulted to Great Britain", () => {
+  const event = buildSportsEventJsonLd({
+    homeName: "Nepal",
+    awayName: "Bangladesh",
+    kickoffAt: "2026-12-01T12:00:00.000Z",
+    competition: "Friendly",
+    national: true
+  });
+  assert.equal(event.location.name, "Venue to be confirmed");
+  assert.notEqual(event.location.address.addressCountry, "GB");
+});
+
 test("homepage and match pages emit SportsEvent JSON-LD without changing visible copy", () => {
   const home = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   const match = readFileSync(new URL("../app/matches/[slug]/page.tsx", import.meta.url), "utf8");
   assert.match(home, /buildFixtureSportsEventJsonLd/);
+  assert.match(home, /league_id \?\? fixture\?\.league\?\.id\) === 39\) return "FA Cup"/);
   assert.match(home, /listedUpcomingFixtures\.map/);
   assert.match(match, /buildSportsEventJsonLd/);
   assert.match(match, /<h1>\{heading\}<\/h1>/);

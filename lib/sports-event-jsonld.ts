@@ -27,7 +27,36 @@ const HOME_STADIUMS: Record<string, Stadium> = {
   "west ham united": { name: "London Stadium", locality: "London", country: "GB" },
   bangladesh: { name: "National Stadium", locality: "Dhaka", country: "BD" },
   bhutan: { name: "Changlimithang Stadium", locality: "Thimphu", country: "BT" },
-  pakistan: { name: "Jinnah Sports Stadium", locality: "Islamabad", country: "PK" }
+  pakistan: { name: "Jinnah Sports Stadium", locality: "Islamabad", country: "PK" },
+  "mansfield town": { name: "Field Mill", locality: "Mansfield", country: "GB" },
+  "swansea city": { name: "Swansea.com Stadium", locality: "Swansea", country: "GB" },
+  "blackburn rovers": { name: "Ewood Park", locality: "Blackburn", country: "GB" },
+  "cardiff city": { name: "Cardiff City Stadium", locality: "Cardiff", country: "GB" },
+  "fleetwood town": { name: "Highbury Stadium", locality: "Fleetwood", country: "GB" },
+  "stoke city": { name: "bet365 Stadium", locality: "Stoke-on-Trent", country: "GB" },
+  portsmouth: { name: "Fratton Park", locality: "Portsmouth", country: "GB" },
+  "queens park rangers": { name: "Loftus Road", locality: "London", country: "GB" },
+  millwall: { name: "The Den", locality: "London", country: "GB" },
+  malaysia: { name: "Bukit Jalil National Stadium", locality: "Kuala Lumpur", country: "MY" },
+  singapore: { name: "National Stadium", locality: "Singapore", country: "SG" },
+  indonesia: { name: "Gelora Bung Karno Stadium", locality: "Jakarta", country: "ID" }
+};
+
+const FIXTURE_VENUES: Record<number, Stadium> = {
+  5035643: { name: "Gelora Bung Karno Stadium", locality: "Jakarta", country: "ID" },
+  5035647: { name: "Gelora Bung Karno Stadium", locality: "Jakarta", country: "ID" },
+  5035651: { name: "Gelora Bung Karno Stadium", locality: "Jakarta", country: "ID" },
+  5109327: { name: "National Stadium", locality: "Dhaka", country: "BD" }
+};
+
+const NATIONAL_COUNTRIES: Record<string, string> = {
+  bangladesh: "BD",
+  bhutan: "BT",
+  pakistan: "PK",
+  malaysia: "MY",
+  singapore: "SG",
+  indonesia: "ID",
+  "sri lanka": "LK"
 };
 
 function normaliseName(value: unknown): string {
@@ -58,17 +87,36 @@ function venueFromFixture(fixture: any): Stadium | null {
   if (!name) return null;
   return {
     name,
-    locality: locality || text(fixture?.home_team?.name ?? fixture?.home_team_name) || "Unknown",
-    country: country || "GB"
+    locality: locality || "TBC",
+    country: country || NATIONAL_COUNTRIES[normaliseName(fixture?.home_team?.name ?? fixture?.home_team_name ?? homeNameFromFixture(fixture))] || ""
   };
 }
 
-export function sportsEventLocation(fixture: any, homeName: string): Record<string, unknown> {
-  const stadium = venueFromFixture(fixture) ?? HOME_STADIUMS[normaliseName(homeName)] ?? {
-    name: `${homeName} stadium`,
-    locality: homeName,
-    country: normaliseName(homeName) === "bangladesh" ? "BD" : "GB"
+function homeNameFromFixture(fixture: any): string {
+  return text(fixture?.home_team?.name ?? fixture?.home?.name ?? fixture?.home_team_name ?? fixture?.homeName);
+}
+
+function fixtureId(fixture: any): number {
+  const id = Number(fixture?.id ?? fixture?.event_id ?? fixture?.fixtureId);
+  return Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
+function unknownVenue(homeName: string, national: boolean): Stadium {
+  const country = NATIONAL_COUNTRIES[normaliseName(homeName)] ?? (national ? "" : "GB");
+  return {
+    name: "Venue to be confirmed",
+    locality: "TBC",
+    country: country || "TBC"
   };
+}
+
+export function sportsEventLocation(fixture: any, homeName: string, national = false): Record<string, unknown> {
+  const override = FIXTURE_VENUES[fixtureId(fixture)];
+  const stored = venueFromFixture(fixture);
+  const stadium = override
+    ?? (stored?.country ? stored : null)
+    ?? HOME_STADIUMS[normaliseName(homeName)]
+    ?? unknownVenue(homeName, national);
   return {
     "@type": "Place",
     name: stadium.name,
@@ -83,6 +131,7 @@ export function sportsEventLocation(fixture: any, homeName: string): Record<stri
 export function sportsEventOrganizer(competition: string, national: boolean): Record<string, string> {
   const value = competition.toLowerCase();
   if (/\bsaff\b/.test(value)) return { "@type": "Organization", name: "SAFF", url: "https://www.saffederation.org" };
+  if (/\bfifa asean cup\b|\basean cup\b/.test(value)) return { "@type": "Organization", name: "FIFA", url: "https://www.fifa.com" };
   if (/\b(afc|asian cup|world cup)\b/.test(value) || national) {
     return { "@type": "Organization", name: "AFC", url: "https://www.the-afc.com" };
   }
@@ -127,7 +176,7 @@ export function buildSportsEventJsonLd(options: {
     eventStatus: eventStatus(options.fixture, options.completed === true),
     sport: "Football",
     ...(options.url ? { url: options.url } : {}),
-    location: sportsEventLocation(options.fixture, options.homeName),
+    location: sportsEventLocation(options.fixture, options.homeName, national),
     organizer: sportsEventOrganizer(competition, national),
     homeTeam: { "@type": "SportsTeam", name: options.homeName },
     awayTeam: { "@type": "SportsTeam", name: options.awayName }

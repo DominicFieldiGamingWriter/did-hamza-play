@@ -79,6 +79,7 @@ export default async function MatchPage({ params }: PageProps) {
   const related = relatedMatches(matches, match, 3);
   const matchUrl = absoluteUrl(`/matches/${match.slug}`);
   const sportsEvent = buildSportsEventJsonLd({
+    fixture: { id: match.fixtureId, fixtureId: match.fixtureId },
     homeName: match.homeName,
     awayName: match.awayName,
     kickoffAt: match.kickoffAt,
